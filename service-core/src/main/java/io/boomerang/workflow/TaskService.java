@@ -763,6 +763,16 @@ public class TaskService {
     }
     TaskEntity taskEntity = taskOpt.get();
 
+    // A Task's type is fixed, as every node that runs it must match it: a different type is
+    // refused, never dropped. A request without a type keeps the stored one.
+    if (request.getType() != null && request.getType() != taskEntity.getType()) {
+      throw new BoomerangException(
+          BoomerangError.TASK_TYPE_IMMUTABLE,
+          request.getName(),
+          taskEntity.getType(),
+          request.getType());
+    }
+
     // Check for active status
     if (TaskStatus.inactive.equals(taskEntity.getStatus())
         && !TaskStatus.active.equals(request.getStatus())) {
