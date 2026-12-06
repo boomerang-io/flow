@@ -5,6 +5,15 @@ tag's release notes.
 
 ## Unreleased
 
+## 5.1.1 (2026-12-06)
+
+### Upgrading
+
+- **A task apply that changes the task's type is refused** with `409 TASK_TYPE_IMMUTABLE` (1408) and saves nothing.
+  In 5.1.0 it answered success, saved a new version and kept the old type, so the next workflow apply that used the
+  task as the new type failed with `400 WORKFLOW_INVALID_TASK_TYPE`. A task's type is fixed: give a task of a new type
+  a new name. An apply that sends the stored type, or none, as the Tekton format does, is unchanged.
+
 ## 5.1.0 (2026-11-26)
 
 ### Upgrading
