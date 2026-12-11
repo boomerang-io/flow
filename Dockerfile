@@ -1,7 +1,8 @@
 FROM eclipse-temurin:21-jre-alpine-3.22
 
 # Pull in latest security fixes for Alpine system packages used by the runtime image.
-RUN apk --no-cache upgrade
+RUN apk --no-cache upgrade \
+    && apk add --no-cache 'libexpat>=2.9.0-r0'
     
 ARG BMRG_TAG
 ENV JAVA_OPTS=""
