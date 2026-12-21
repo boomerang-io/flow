@@ -60,7 +60,7 @@ RUN pnpm install --prod --frozen-lockfile --ignore-scripts \
 # variant runs as uid 65532 in group 0; OpenShift's arbitrary UID is in group 0 too, and the
 # files were made group-writable in the stages that built them.
 # ---------------------------------------------------------------------------------------------
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:b8cec4b2f2126ff7bd034ec9ac207ffb3272667dfdc48376e3b035d3270549ba
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
 ENV NODE_ENV=production
 ENV BMRG_HOME=/opt/boomerang
 WORKDIR $BMRG_HOME

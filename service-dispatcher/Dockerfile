@@ -31,7 +31,7 @@ COPY docker/health/Health.java docker/health/
 RUN javac -d /build/health docker/health/Health.java
 
 # Ubuntu's chiseled JRE, pinned by digest - see service-core/Dockerfile for why and how to refresh.
-FROM ubuntu/jre:25-26.04_edge@sha256:d9de3bc0831ec1f753fe5e94ef5aa9cb3b3ba0388ae85a51328d1c83c06738a3 AS train
+FROM ubuntu/jre:25-26.04_edge@sha256:8065ba48ae850ef040d91326012f2b397f31d105ebfa90ebd46a48b478e68209 AS train
 ENV BMRG_HOME=/opt/boomerang
 WORKDIR $BMRG_HOME
 COPY --from=build /build/application ./
@@ -45,7 +45,7 @@ RUN ["java", "-XX:AOTCacheOutput=service.aot", "-XX:+UseCompactObjectHeaders", \
      "-Dspring.context.exit=onRefresh", "-Dkube.namespace=aot-training", \
      "-jar", "service.jar"]
 
-FROM ubuntu/jre:25-26.04_edge@sha256:d9de3bc0831ec1f753fe5e94ef5aa9cb3b3ba0388ae85a51328d1c83c06738a3
+FROM ubuntu/jre:25-26.04_edge@sha256:8065ba48ae850ef040d91326012f2b397f31d105ebfa90ebd46a48b478e68209
 ENV BMRG_HOME=/opt/boomerang
 WORKDIR $BMRG_HOME
 
