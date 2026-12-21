@@ -42,7 +42,7 @@ RUN javac -d /build/health docker/health/Health.java
 # is rebuilt in place, so the digest (the manifest list, one per architecture) is what pins the
 # build. Refresh it deliberately, with the SBOM review:
 #   docker buildx imagetools inspect ubuntu/jre:25-26.04_edge
-FROM ubuntu/jre:25-26.04_edge@sha256:d9de3bc0831ec1f753fe5e94ef5aa9cb3b3ba0388ae85a51328d1c83c06738a3 AS train
+FROM ubuntu/jre:25-26.04_edge@sha256:8065ba48ae850ef040d91326012f2b397f31d105ebfa90ebd46a48b478e68209 AS train
 ENV BMRG_HOME=/opt/boomerang
 WORKDIR $BMRG_HOME
 COPY --from=build /build/application ./
@@ -67,7 +67,7 @@ RUN ["java", "-XX:AOTCacheOutput=service.aot", "-XX:+UseCompactObjectHeaders", \
      "-Dspring.autoconfigure.exclude=org.springframework.boot.micrometer.tracing.opentelemetry.autoconfigure.otlp.OtlpTracingAutoConfiguration,org.springframework.boot.opentelemetry.autoconfigure.logging.otlp.OtlpLoggingAutoConfiguration", \
      "-jar", "service.jar"]
 
-FROM ubuntu/jre:25-26.04_edge@sha256:d9de3bc0831ec1f753fe5e94ef5aa9cb3b3ba0388ae85a51328d1c83c06738a3
+FROM ubuntu/jre:25-26.04_edge@sha256:8065ba48ae850ef040d91326012f2b397f31d105ebfa90ebd46a48b478e68209
 ENV BMRG_HOME=/opt/boomerang
 WORKDIR $BMRG_HOME
 
