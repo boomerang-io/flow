@@ -5,6 +5,20 @@ tag's release notes.
 
 ## Unreleased
 
+## 5.1.2 (2026-12-22)
+
+### Upgrading
+
+- **No manual steps.** 5.1.2 changes no API, setting or stored data.
+
+### Security
+
+- **The images carry the patched Tomcat, Java, Node and system libraries** for every fixable Critical and High
+  finding in the 5.1.1 scan. Spring Boot 4.1.4 brings Tomcat 11.0.30 (5.1.1 shipped 11.0.27, with Critical
+  findings fixed in 11.0.29) and Jackson 3.1.9. `flow-service-core` and `flow-service-dispatcher` run on Java
+  25.0.5.1, and `flow-client-web` on Node 24.24.0 with patched `libc6`, `libssl3t64` and `zlib1g`. `dispatcher-sdk`
+  and `flow-sdk` move to Jackson 3.1.9 and Spring Framework 7.0.12 with them.
+
 ## 5.1.1 (2026-12-06)
 
 ### Upgrading
