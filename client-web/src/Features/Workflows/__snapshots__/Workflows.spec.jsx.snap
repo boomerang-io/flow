@@ -623,6 +623,7 @@ exports[`WorkflowsHome --- Snapshot > Capturing Snapshot of WorkflowsHome 1`] = 
                 <div>
                   <svg
                     alt="Workflow warning button"
+                    aria-label="Workflow warning button"
                     class="_button_f89d84"
                     height="26"
                     role="button"
