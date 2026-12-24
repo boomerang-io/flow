@@ -60,7 +60,7 @@
     "@vitest/ui": "^1.6.1",
     "@xyflow/react": "^12.11.3",
     "autoprefixer": "^10.4.16",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "c8": "^8.0.1",
     "change-case": "^4.1.2",
     "classnames": "^2.3.2",
