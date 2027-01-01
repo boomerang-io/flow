@@ -106,10 +106,13 @@ public class TaskService implements TaskHandler {
     }
   }
 
-  /** The isolation the task's pod runs under, reported to the engine when the task starts. */
+  /**
+   * The isolation the task's pod runs under, reported to the engine when the task starts; none for
+   * a task the elevated mode refuses, since it never gets a pod.
+   */
   @Override
   public String isolation(TaskRun task) {
-    return securityResolver.resolve(task).isolation();
+    return securityResolver.refused(task) ? null : securityResolver.resolve(task).isolation();
   }
 
   /** Cancel the task's runtime object; throws when there is none to cancel. */

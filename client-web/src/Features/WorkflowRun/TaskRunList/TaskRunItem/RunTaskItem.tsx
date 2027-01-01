@@ -520,7 +520,7 @@ function TaskRunDetail({ taskRun }: TaskRunDetailModalProps) {
           <span className={styles.sectionHeader}>Privilege</span>
           <p className={styles.sectionDetail}>
             {taskRunPrivilege(taskRun)}
-            {taskRun.spec.elevatedBy ? ` (elevated by ${taskRun.spec.elevatedBy})` : ""}
+            {taskRun.spec.elevatedBy ? ` (elevated in the workflow version by ${taskRun.spec.elevatedBy})` : ""}
           </p>
         </section>
       ) : null}

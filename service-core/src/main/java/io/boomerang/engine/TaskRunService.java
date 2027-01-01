@@ -1056,7 +1056,8 @@ public class TaskRunService {
             taskRunEntity.setTimeout(request.getTimeout());
             fields.add("timeout");
           }
-          if (StringUtils.hasText(request.getIsolation())) {
+          // Only the two values the contract names; anything else is not recorded.
+          if ("sandbox".equals(request.getIsolation()) || "container".equals(request.getIsolation())) {
             taskRunEntity.setIsolation(request.getIsolation());
             fields.add("isolation");
           }

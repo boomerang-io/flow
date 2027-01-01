@@ -1,20 +1,13 @@
 package io.boomerang.executor;
 
-import io.boomerang.dispatcher.sdk.model.TaskEnvVar;
 import io.boomerang.dispatcher.sdk.model.TaskRun;
 import io.fabric8.kubernetes.api.model.AppArmorProfileBuilder;
 import io.fabric8.kubernetes.api.model.CapabilitiesBuilder;
-import io.fabric8.kubernetes.api.model.EmptyDirVolumeSource;
 import io.fabric8.kubernetes.api.model.PodSecurityContext;
 import io.fabric8.kubernetes.api.model.PodSecurityContextBuilder;
 import io.fabric8.kubernetes.api.model.SecurityContext;
 import io.fabric8.kubernetes.api.model.SecurityContextBuilder;
-import io.fabric8.kubernetes.api.model.Volume;
-import io.fabric8.kubernetes.api.model.VolumeBuilder;
-import io.fabric8.kubernetes.api.model.VolumeMount;
-import io.fabric8.kubernetes.api.model.VolumeMountBuilder;
 import jakarta.annotation.PostConstruct;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -41,7 +34,6 @@ public class TaskSecurityResolver {
   public static final String SANDBOX = "sandbox";
 
   static final long ID = 2000L;
-  static final String TMP_NAME = "task-tmp";
 
   @Value("${dispatcher.tasks.elevated.mode:deny}")
   private String mode = DENY;
@@ -97,12 +89,7 @@ public class TaskSecurityResolver {
               .withCapabilities(new CapabilitiesBuilder().withDrop("ALL").build())
               .build(),
           runtimeClass,
-          isolation,
-          new VolumeBuilder()
-              .withName(TMP_NAME)
-              .withEmptyDir(new EmptyDirVolumeSource())
-              .build(),
-          new VolumeMountBuilder().withName(TMP_NAME).withMountPath("/tmp").build());
+          isolation);
     }
     SecurityContextBuilder container = new SecurityContextBuilder().withAllowPrivilegeEscalation(true);
     if (CONTAINER.equals(mode)) {
@@ -116,41 +103,13 @@ public class TaskSecurityResolver {
         new PodSecurityContextBuilder().withFsGroup(ID).build(),
         container.build(),
         runtimeClass,
-        isolation,
-        null,
-        null);
+        isolation);
   }
 
   /**
-   * What a pod gets for its security profile: the contexts, the RuntimeClass (null for none), the
-   * isolation it reports to the engine, and for a restricted task a writable {@code /tmp}.
+   * What a pod gets for its security profile: the contexts, the RuntimeClass (null for none) and
+   * the isolation it reports to the engine. The image keeps its own HOME and {@code /tmp}.
    */
   public record TaskSecurity(
-      PodSecurityContext pod,
-      SecurityContext container,
-      String runtimeClassName,
-      String isolation,
-      Volume tmpVolume,
-      VolumeMount tmpMount) {
-
-    /** The task's environment with the defaults this profile needs ahead of it, so the task wins. */
-    public List<TaskEnvVar> environment(List<TaskEnvVar> taskEnvironment) {
-      List<TaskEnvVar> environment = new ArrayList<>();
-      if (tmpVolume != null) {
-        environment.add(new TaskEnvVar("HOME", "/tmp"));
-      }
-      if (taskEnvironment != null) {
-        environment.addAll(taskEnvironment);
-      }
-      return environment;
-    }
-
-    /** Add the {@code /tmp} volume and mount a restricted task needs; elevated adds nothing. */
-    public void addTmp(List<Volume> volumes, List<VolumeMount> mounts) {
-      if (tmpVolume != null) {
-        volumes.add(tmpVolume);
-        mounts.add(tmpMount);
-      }
-    }
-  }
+      PodSecurityContext pod, SecurityContext container, String runtimeClassName, String isolation) {}
 }

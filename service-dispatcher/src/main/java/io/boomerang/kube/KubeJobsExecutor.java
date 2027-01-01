@@ -202,7 +202,6 @@ public class KubeJobsExecutor implements TaskExecutor {
     addDataVolume(volumes, volumeMounts, task.getParams());
     addWorkspaceVolume(volumes, volumeMounts, workflowRef, workflowRunRef, task.getWorkspace());
     TaskSecurity security = securityResolver.resolve(task);
-    security.addTmp(volumes, volumeMounts);
 
     List<String> containerCommand =
         addScriptOrCommand(
@@ -223,7 +222,7 @@ public class KubeJobsExecutor implements TaskExecutor {
         helperKubeService.createTaskEnvVars(
             spec.getDebug(),
             task.getParams(),
-            security.environment(imageResolver.environment(task)),
+            imageResolver.environment(task),
             helperKubeService.createEnvVar("RESULTS_PATH", "/dev/termination-log"),
             // The bytes left for result values once the JSON object's envelope for the declared
             // results is taken from the termination message's ceiling, so a task budgets its values.

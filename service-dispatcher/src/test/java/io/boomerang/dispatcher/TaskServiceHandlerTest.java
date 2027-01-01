@@ -191,4 +191,17 @@ class TaskServiceHandlerTest {
     ReflectionTestUtils.setField(security, "runtimeClassName", "gvisor");
     assertThat(reporting.isolation(task)).isEqualTo("sandbox");
   }
+
+  @Test
+  void aTaskTheElevatedModeRefusesReportsNoIsolation() {
+    TaskSecurityResolver security = new TaskSecurityResolver();
+    ReflectionTestUtils.setField(security, "mode", TaskSecurityResolver.DENY);
+    TaskService reporting = new TaskService(executor, imageResolver, security);
+    TaskRun task = new TaskRun();
+    TaskRunSpec spec = new TaskRunSpec();
+    spec.setSecurityProfile("elevated");
+    task.setSpec(spec);
+
+    assertThat(reporting.isolation(task)).isNull();
+  }
 }

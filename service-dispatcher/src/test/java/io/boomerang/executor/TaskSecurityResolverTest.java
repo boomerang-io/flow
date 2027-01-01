@@ -37,7 +37,7 @@ class TaskSecurityResolverTest {
   }
 
   @Test
-  void aRestrictedTaskRunsAsNonRootWithNoEscalationNoCapabilitiesAndAWritableTmp() {
+  void aRestrictedTaskRunsAsNonRootWithNoEscalationAndNoCapabilities() {
     for (String profile : new String[] {null, "restricted"}) {
       TaskSecurity security = resolver("deny", "", "").resolve(task(profile));
 
@@ -49,23 +49,9 @@ class TaskSecurityResolverTest {
       assertFalse(security.container().getAllowPrivilegeEscalation());
       assertEquals(List.of("ALL"), security.container().getCapabilities().getDrop());
       assertNull(security.container().getPrivileged());
-      assertEquals("/tmp", security.tmpMount().getMountPath());
-      assertTrue(security.tmpVolume().getName().equals(security.tmpMount().getName()));
       assertEquals("container", security.isolation());
       assertNull(security.runtimeClassName());
     }
-  }
-
-  @Test
-  void aTaskDefinedHomeWinsOverTheRestrictedDefault() {
-    TaskSecurity security = resolver("deny", "", "").resolve(task(null));
-
-    List<TaskEnvVar> environment =
-        security.environment(List.of(new TaskEnvVar("HOME", "/home/me")));
-
-    assertEquals("HOME", environment.get(0).getName());
-    assertEquals("/tmp", environment.get(0).getValue());
-    assertEquals("/home/me", environment.get(1).getValue());
   }
 
   @Test
@@ -78,8 +64,6 @@ class TaskSecurityResolverTest {
     assertNull(security.pod().getRunAsUser());
     assertTrue(security.container().getAllowPrivilegeEscalation());
     assertNull(security.container().getPrivileged());
-    assertNull(security.tmpVolume());
-    assertEquals(List.of(), security.environment(List.of()));
   }
 
   @Test

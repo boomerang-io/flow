@@ -271,28 +271,28 @@ its revision and is refused at submit with `WORKFLOW_STORAGE_REMOVED` until it i
 
 ## Isolation and placement
 
-Every task pod gets a security context from one resolver both executors call (`executor/TaskSecurityResolver.java:77-126`;
-`kube/KubeJobsExecutor.java:204,253-255`, `kube/TektonServiceImpl.java:272,451-463`), keyed by the task's
+Every task pod gets a security context from one resolver both executors call (`executor/TaskSecurityResolver.java:69-107`;
+`kube/KubeJobsExecutor.java:204,252-254`, `kube/TektonServiceImpl.java:272,450-464`), keyed by the task's
 `spec.securityProfile` (`dispatcher-contract.md`, "Starting"):
 
 | Profile | Pod | Container |
 | --- | --- | --- |
-| `restricted` (also absent) | uid and gid 2000, `runAsNonRoot`, `fsGroup` 2000, seccomp `RuntimeDefault`; an emptyDir `task-tmp` at `/tmp` with `HOME=/tmp` unless the task sets `HOME` | no privilege escalation, capabilities drop `ALL` |
+| `restricted` (also absent) | uid and gid 2000, `runAsNonRoot`, `fsGroup` 2000, seccomp `RuntimeDefault`; the image keeps its own `HOME` and `/tmp`, so a root-built image needs a home uid 2000 can write | no privilege escalation, capabilities drop `ALL` |
 | `elevated` | the image's own user, `fsGroup` 2000 | privilege escalation allowed; never `privileged` |
 
 Where an elevated pod runs is `dispatcher.tasks.elevated.mode` (`src/main/resources/application.properties:62-66`):
 `sandbox` gives it `dispatcher.tasks.elevated.runtimeClassName` (a VM runtime such as Kata, AWS Nitro Sandboxes or
-GKE Sandbox's microVM class), over the all-pods class below; `container` runs it on the node's kernel with seccomp and
-AppArmor `Unconfined`, which a rootless image build needs and which makes it a privileged-level pod, so it suits local
-and non-production installs (`docker-compose.yml` sets it); `deny`, the default, ends the task `ProfileNotAllowed`
-before anything is created (`dispatcher/TaskService.java:151`). The dispatcher refuses to start on an unknown mode, or
-on `sandbox` with no class (`executor/TaskSecurityResolver.java:56-68`). It reports `isolation` on the start call:
-`sandbox` when the pod has any runtime class, else `container` (`dispatcher/TaskService.java:112`). No task pod mounts
+GKE Sandbox's microVM class), over the all-pods class below; `container` runs it on the node's kernel as the image's user with the default
+capabilities, escalation allowed and seccomp and AppArmor `Unconfined`, which a rootless image build needs and which
+makes it a privileged-level pod, for local and non-production installs only (`docker-compose.yml` sets it); `deny`, the default, ends the task `ProfileNotAllowed`
+before anything is created (`dispatcher/TaskService.java:154`). The dispatcher refuses to start on an unknown mode, or
+on `sandbox` with no class (`executor/TaskSecurityResolver.java:48-59`). It reports `isolation` on the start call:
+`sandbox` when the pod has any runtime class, else `container` (none for a refused task, `dispatcher/TaskService.java:113-116`). No task pod mounts
 a service-account token.
 
 `dispatcher.tasks.runtimeClassName` sets the pod `runtimeClassName` for every task the deployment runs. Node selector,
 tolerations, host aliases and the image pull secret are per deployment (`dispatcher.tasks.*`, `kube.image.pullSecret`;
-`kube/KubeJobsExecutor.java:245-248`, `kube/TektonServiceImpl.java:454-457`), and `dispatcher.tasks.serviceaccount`
+`kube/KubeJobsExecutor.java:244-247`, `kube/TektonServiceImpl.java:453-456`), and `dispatcher.tasks.serviceaccount`
 is the task pods' service account on both executors. Empty toleration or host-alias entries are dropped before
 dispatch, so a `[]` or `[{}]` default never reaches the API server (`kube/KubeHelperService.java:189-204`). Tasks,
 claims and ConfigMaps are created in `kube.namespace`, or the kubeconfig context's namespace when it is blank, which

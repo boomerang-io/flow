@@ -106,6 +106,43 @@ class TaskSecurityProfileTest extends AbstractEngineIntegrationTest {
     assertEquals("sandbox", taskRunRepository.findById(taskRunId).orElseThrow().getIsolation());
   }
 
+  /** A task spec cannot smuggle the fields in as unknown keys: only the engine sets them. */
+  @Test
+  void aTaskSpecCannotSetWhoElevatedOrTheProfileThroughUnknownKeys() {
+    Task template = new Task();
+    template.setName("profile-smuggle-" + System.nanoTime());
+    template.setType(TaskType.template);
+    template.getSpec().setImage("busybox:latest");
+    template.getSpec().setCommand(List.of("echo"));
+    template.getSpec().setAdditionalProperty("elevatedBy", "mallory");
+    String templateId = taskService.create(template).getId();
+    String workflowId = createWorkflow("profile-smuggle", node(templateId, null));
+
+    TaskRunEntity taskRun = awaitEcho(workflowId);
+
+    assertEquals(SecurityProfile.restricted, taskRun.getSpec().getSecurityProfile());
+    assertNull(taskRun.getSpec().getElevatedBy());
+    assertNull(taskRun.getSpec().getAdditionalProperties().get("elevatedBy"));
+  }
+
+  @Test
+  void anIsolationTheContractDoesNotNameIsNotRecorded() {
+    String workflowId = createWorkflow("profile-bad-isolation", node(template(null), null));
+    String taskRunId = awaitEcho(workflowId).getId();
+    String dispatcherId =
+        dispatcherService.register(
+            new DispatcherRegistrationRequest(
+                "profile-zone-2", "profile-zone-2.local", List.of("template")));
+    dispatcherService.getTaskQueue(dispatcherId, null, null, null, null);
+
+    TaskRunStartRequest start = new TaskRunStartRequest();
+    start.setDispatcherRef(dispatcherId);
+    start.setIsolation("vm-ish");
+    dispatcherService.startTaskRun(taskRunId, Optional.of(start));
+
+    assertNull(taskRunRepository.findById(taskRunId).orElseThrow().getIsolation());
+  }
+
   /** The workflow's YAML form carries the node's flag, and an absent key means not raised. */
   @Test
   void yamlCarriesTheNodeFlag() {
