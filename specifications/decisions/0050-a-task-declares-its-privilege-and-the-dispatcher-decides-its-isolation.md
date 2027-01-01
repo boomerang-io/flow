@@ -22,8 +22,8 @@ task rather than by relaxing a shared kernel.
 
 A, always on. A task template declares `securityProfile` (`restricted` by default, `elevated` for build-image), and a
 workflow node may raise it with `elevated: true`, never lower it (`engine/DAGUtility.java` `applySecurityProfile`). The
-effective profile and, when a node raised it, the author of the workflow version travel on the task run's spec to the
-dispatcher. Restricted pods run as uid and gid 2000 with no escalation, no capabilities and the runtime's default seccomp
+effective profile and, when a node raised it, who first saved the node elevated (recorded by the server) travel on the
+task run's spec to the dispatcher. Restricted pods run as uid and gid 2000 with no escalation, no capabilities and the runtime's default seccomp
 profile. Where an elevated pod runs is the dispatcher's `dispatcher.tasks.elevated.mode`: `sandbox` with
 `dispatcher.tasks.elevated.runtimeClassName` (a VM runtime), `container` (a plain container with seccomp off, for local
 and non-production installs), or `deny`, which ends the task `ProfileNotAllowed`. The dispatcher reports `isolation`

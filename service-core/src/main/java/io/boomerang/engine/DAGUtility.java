@@ -411,7 +411,7 @@ public class DAGUtility {
                 .getAdditionalProperties()
                 .putAll(task.getSpec().getAdditionalProperties());
           }
-          applySecurityProfile(taskRunEntity, task, wfRevisionTask, wfRevisionEntity);
+          applySecurityProfile(taskRunEntity, task, wfRevisionTask);
           // Custom tasks carry their runtime spec as declared params rather than a catalogue
           // Task Spec - map them onto the TaskRun spec the dispatcher reads, before param
           // resolution runs so $(params.x) references inside them still substitute.
@@ -463,15 +463,12 @@ public class DAGUtility {
   /**
    * Set the privilege a new TaskRun runs with: elevated when its task defaults to it or its node
    * raises it, otherwise restricted. A node only raises, never lowers. When the node raised it, the
-   * author of the workflow version is recorded as who elevated it. The result depends on the
+   * name the workflow save recorded on the node is who elevated it. The result depends on the
    * revision alone, so rebuilding a run's task list gives the same answer. Neither field can arrive
    * any other way: a task spec's unknown keys of the same names are dropped.
    */
   private static void applySecurityProfile(
-      TaskRunEntity taskRunEntity,
-      Task task,
-      WorkflowTask wfRevisionTask,
-      WorkflowRevisionEntity wfRevisionEntity) {
+      TaskRunEntity taskRunEntity, Task task, WorkflowTask wfRevisionTask) {
     taskRunEntity.getSpec().getAdditionalProperties().remove("securityProfile");
     taskRunEntity.getSpec().getAdditionalProperties().remove("elevatedBy");
     boolean byTask = SecurityProfile.elevated.equals(task.getSpec().getSecurityProfile());
@@ -483,9 +480,7 @@ public class DAGUtility {
     taskRunEntity
         .getSpec()
         .setElevatedBy(
-            (byNode && !byTask && wfRevisionEntity.getChangelog() != null)
-                ? wfRevisionEntity.getChangelog().getAuthor()
-                : null);
+            (byNode && !byTask) ? wfRevisionTask.getElevatedBy() : null);
   }
 
   /*

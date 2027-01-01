@@ -29,6 +29,8 @@ public class CanvasNodeData {
   // The task's own timeout, in minutes, and its retry setting: carried for the same reason.
   Long timeout;
   WorkflowTaskRetry retry;
+  // True raises the task to elevated: carried so an editor save keeps it.
+  Boolean elevated;
 
   @JsonIgnore
   private Map<String, Object> additionalProperties = new HashMap<>();
@@ -51,6 +53,14 @@ public class CanvasNodeData {
 
   public void setTimeout(Long timeout) {
     this.timeout = timeout;
+  }
+
+  public Boolean getElevated() {
+    return elevated;
+  }
+
+  public void setElevated(Boolean elevated) {
+    this.elevated = elevated;
   }
 
   public WorkflowTaskRetry getRetry() {

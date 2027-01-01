@@ -256,7 +256,7 @@ describe("TaskItem --- Privilege", () => {
 
     expect(screen.getByTestId("taskitem-privilege")).toHaveTextContent("Elevated · sandbox");
     await userEvent.click(screen.getByRole("button", { name: "View Details" }));
-    expect(await screen.findByText(/elevated in the workflow version by Tyson Lawrie/)).toBeInTheDocument();
+    expect(await screen.findByText(/elevated by Tyson Lawrie/)).toBeInTheDocument();
   });
 
   it("shows nothing extra for a restricted task", () => {

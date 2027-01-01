@@ -186,8 +186,8 @@ task's pod runs: `sandbox` under a runtime class, or `container` on the node's s
 while the task still waits to run, and `isolation` is kept on the task run (`:1036-1073`).
 
 **Privilege.** `spec.securityProfile` is `restricted` or `elevated`, set for every task the engine creates: elevated
-when its task defaults to it or its node says `elevated: true` (a node only raises), with `spec.elevatedBy` naming the
-author of the workflow version when a node raised it (`engine/DAGUtility.java`, `applySecurityProfile`). Absent, as
+when its task defaults to it or its node says `elevated: true` (a node only raises), with `spec.elevatedBy` naming who
+first saved the node elevated, when a node raised it (`engine/DAGUtility.java`, `applySecurityProfile`). Absent, as
 from an older engine, means restricted. How a dispatcher honours it is its own; one that will not run an elevated task
 ends it `ProfileNotAllowed`, which no retry changes (`common/model/StatusReason.java`). The dispatcher MUST NOT run the task when the answer's phase is
 `completed` (it was cancelled while being handed over) or when the engine answers 4xx; when the engine cannot be

@@ -65,6 +65,30 @@ class CanvasWorkspaceRoundTripTest extends AbstractEngineIntegrationTest {
     assertNull(taskNamed(back, "with-storage").getWorkspace());
   }
 
+  /** The node's Elevated privileges toggle survives an editor save, and absent stays absent. */
+  @Test
+  void aNodesElevatedFlagSurvivesTheCanvas() {
+    Workflow workflow = new Workflow();
+    workflow.setName("canvas-elevated-round-trip");
+    WorkflowTask elevated = task("build", TaskType.template, "start");
+    elevated.setElevated(true);
+    workflow.setTasks(
+        new LinkedList<>(
+            List.of(
+                task("start", TaskType.start, null),
+                elevated,
+                task("scan", TaskType.template, "build"),
+                task("end", TaskType.end, "scan"))));
+
+    WorkflowCanvas canvas = workflowService.convertWorkflowToCanvas(workflow);
+    assertEquals(Boolean.TRUE, node(canvas, "build").getData().getElevated());
+    assertNull(node(canvas, "scan").getData().getElevated());
+
+    Workflow back = workflowService.convertCanvasToWorkflow(canvas);
+    assertEquals(Boolean.TRUE, taskNamed(back, "build").getElevated(), "a save from the editor keeps it");
+    assertNull(taskNamed(back, "scan").getElevated());
+  }
+
   private static io.boomerang.workflow.model.CanvasNode node(WorkflowCanvas canvas, String name) {
     return canvas.getNodes().stream()
         .filter(n -> name.equals(n.getData().getName()))

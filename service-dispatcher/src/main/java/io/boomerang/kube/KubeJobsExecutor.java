@@ -250,8 +250,9 @@ public class KubeJobsExecutor implements TaskExecutor {
     }
     podSpec.setSecurityContext(security.pod());
     podSpec.setRuntimeClassName(security.runtimeClassName());
-    // A task pod never reads the Kubernetes API, so it carries no service account token.
-    podSpec.setAutomountServiceAccountToken(false);
+    // No service account token unless the operator names an account for task pods, which is how
+    // a task is given Kubernetes API access.
+    podSpec.setAutomountServiceAccountToken(namesServiceAccount() ? null : Boolean.FALSE);
 
     ObjectMeta podMeta = new ObjectMeta();
     podMeta.setLabels(taskLabels);
@@ -627,5 +628,9 @@ public class KubeJobsExecutor implements TaskExecutor {
         .withPropagationPolicy(DeletionPropagation.BACKGROUND)
         .delete();
     deleteConfigMaps(taskLabels);
+  }
+
+  private boolean namesServiceAccount() {
+    return kubeWorkerServiceAccount != null && !kubeWorkerServiceAccount.isBlank();
   }
 }

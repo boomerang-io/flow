@@ -65,10 +65,12 @@ public class TaskSecurityResolver {
     return task.getSpec() != null && task.getSpec().elevated() && DENY.equals(mode);
   }
 
-  /**
-   * The security settings for the task's pod. Call only for a task that is not {@link #refused}.
-   */
+  /** The security settings for the task's pod; a task the elevated mode refuses gets none. */
   public TaskSecurity resolve(TaskRun task) {
+    if (refused(task)) {
+      throw new IllegalStateException(
+          "task " + task.getName() + " is elevated and dispatcher.tasks.elevated.mode is deny");
+    }
     boolean elevated = task.getSpec() != null && task.getSpec().elevated();
     String runtimeClass =
         (elevated && SANDBOX.equals(mode))

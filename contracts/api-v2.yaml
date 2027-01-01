@@ -319,6 +319,8 @@ components:
       type: "object"
     CanvasNodeData:
       properties:
+        elevated:
+          type: "boolean"
         foreach:
           $ref: "#/components/schemas/WorkflowTaskForeach"
         name:
@@ -3026,6 +3028,8 @@ components:
           type: "array"
         elevated:
           type: "boolean"
+        elevatedBy:
+          type: "string"
         foreach:
           $ref: "#/components/schemas/WorkflowTaskForeach"
         labels:

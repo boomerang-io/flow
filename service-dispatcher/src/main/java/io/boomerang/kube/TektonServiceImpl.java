@@ -449,7 +449,11 @@ public class TektonServiceImpl implements TaskExecutor {
             // a null RuntimeClass leaves the field off the pod template.
             .withRuntimeClassName(security.runtimeClassName())
             .withSecurityContext(security.pod())
-            .withAutomountServiceAccountToken(false)
+            // No token unless the operator names an account for task pods (API access).
+            .withAutomountServiceAccountToken(
+                kubeWorkerServiceAccount != null && !kubeWorkerServiceAccount.isBlank()
+                    ? null
+                    : Boolean.FALSE)
             .addToNodeSelector(nodeSelectors)
             .addAllToTolerations(tolerations)
             .addAllToImagePullSecrets(imagePullSecrets)

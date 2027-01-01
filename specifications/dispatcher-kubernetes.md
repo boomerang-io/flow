@@ -287,8 +287,9 @@ capabilities, escalation allowed and seccomp and AppArmor `Unconfined`, which a 
 makes it a privileged-level pod, for local and non-production installs only (`docker-compose.yml` sets it); `deny`, the default, ends the task `ProfileNotAllowed`
 before anything is created (`dispatcher/TaskService.java:154`). The dispatcher refuses to start on an unknown mode, or
 on `sandbox` with no class (`executor/TaskSecurityResolver.java:50-61`). It reports `isolation` on the start call:
-`sandbox` when the pod has any runtime class, else `container` (none for a refused task, `dispatcher/TaskService.java:113-116`). No task pod mounts
-a service-account token.
+`sandbox` when the pod has any runtime class, else `container` (none for a refused task, `dispatcher/TaskService.java:113-116`). A task pod mounts
+no service-account token unless `dispatcher.tasks.serviceaccount` names an account, which is how a task is given
+Kubernetes API access.
 
 `dispatcher.tasks.runtimeClassName` sets the pod `runtimeClassName` for every task the deployment runs. Node selector,
 tolerations, host aliases and the image pull secret are per deployment (`dispatcher.tasks.*`, `kube.image.pullSecret`;

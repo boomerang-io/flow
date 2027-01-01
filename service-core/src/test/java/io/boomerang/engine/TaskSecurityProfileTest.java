@@ -18,6 +18,8 @@ import io.boomerang.common.model.Workflow;
 import io.boomerang.common.model.WorkflowSubmitRequest;
 import io.boomerang.common.model.WorkflowTask;
 import io.boomerang.common.model.WorkflowTaskDependency;
+import io.boomerang.common.model.WorkflowTrigger;
+import io.boomerang.core.model.Token;
 import io.boomerang.dispatcher.DispatcherService;
 import io.boomerang.workflow.WorkflowRunService;
 import io.boomerang.workflow.WorkflowService;
@@ -54,18 +56,43 @@ class TaskSecurityProfileTest extends AbstractEngineIntegrationTest {
 
   @Test
   void aNodeSayingElevatedRaisesARestrictedTaskAndRecordsWhoDidIt() {
-    String workflowId =
-        createWorkflow("profile-node-raises", node(template(SecurityProfile.restricted), true));
+    callerNamed("first-editor");
+    WorkflowTask echo = node(template(SecurityProfile.restricted), true);
+    echo.setElevatedBy("mallory");
+    String workflowId = createWorkflow("profile-node-raises", echo);
 
     TaskRunEntity taskRun = awaitEcho(workflowId);
 
     assertEquals(SecurityProfile.elevated, taskRun.getSpec().getSecurityProfile());
-    WorkflowRevisionEntity revision =
-        workflowRevisionRepository.findByWorkflowRefAndLatestVersion(workflowId).orElseThrow();
     assertEquals(
-        revision.getChangelog().getAuthor(),
+        "first-editor",
         taskRun.getSpec().getElevatedBy(),
-        "the author of the version that elevated the node is who elevated it");
+        "the caller who saved the node elevated is recorded; a value in the request is ignored");
+  }
+
+  /** A later save by someone else keeps who first elevated the node. */
+  @Test
+  void aLaterSaveKeepsWhoFirstElevatedTheNode() {
+    callerNamed("first-editor");
+    String workflowId =
+        createWorkflow("profile-kept", node(template(SecurityProfile.restricted), true));
+
+    callerNamed("second-editor");
+    Workflow saved = workflowService.get(workflowId, Optional.empty(), true).getBody();
+    saved.setDescription("a later edit that changes nothing about the node");
+    saved.getChangelog().setAuthor("mallory");
+    workflowService.apply(saved, false);
+
+    assertEquals("first-editor", awaitEcho(workflowId).getSpec().getElevatedBy());
+  }
+
+  // The test identity is a global token; a named one is recorded by its name.
+  private static void callerNamed(String name) {
+    Token token =
+        (Token) org.springframework.security.core.context.SecurityContextHolder.getContext()
+            .getAuthentication()
+            .getDetails();
+    token.setName(name);
   }
 
   @Test
@@ -168,6 +195,8 @@ class TaskSecurityProfileTest extends AbstractEngineIntegrationTest {
   private String createWorkflow(String name, WorkflowTask echo) {
     Workflow workflow = new Workflow();
     workflow.setName(name);
+    // A later apply sets the manual trigger on what the create stored.
+    workflow.setTriggers(new WorkflowTrigger());
     workflow.setTasks(
         List.of(
             node("start", TaskType.start, null, null),

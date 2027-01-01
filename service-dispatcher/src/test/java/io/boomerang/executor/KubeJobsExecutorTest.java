@@ -342,7 +342,23 @@ public class KubeJobsExecutorTest {
   }
 
   @Test
-  public void testCreateConfinesARestrictedTaskAndGivesItATmpAndNoServiceAccountToken()
+  public void testANamedServiceAccountKeepsItsTokenForApiAccess() throws Exception {
+    TaskRun task = commandTask("taskrun-deployer", false);
+    Object before = ReflectionTestUtils.getField(kubeJobsExecutor, "kubeWorkerServiceAccount");
+    ReflectionTestUtils.setField(kubeJobsExecutor, "kubeWorkerServiceAccount", "deployer");
+    try {
+      kubeJobsExecutor.create(task, 30L);
+    } finally {
+      ReflectionTestUtils.setField(kubeJobsExecutor, "kubeWorkerServiceAccount", before);
+    }
+
+    PodSpec pod = soleJobFor(task.getId()).getSpec().getTemplate().getSpec();
+    assertEquals("deployer", pod.getServiceAccountName());
+    assertEquals(null, pod.getAutomountServiceAccountToken(), "the account's own setting decides");
+  }
+
+  @Test
+  public void testCreateConfinesARestrictedTaskWithHomeInTmpAndNoServiceAccountToken()
       throws Exception {
     TaskRun task = commandTask("taskrun-restricted", false);
 
