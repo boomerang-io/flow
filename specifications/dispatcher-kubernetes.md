@@ -271,13 +271,13 @@ its revision and is refused at submit with `WORKFLOW_STORAGE_REMOVED` until it i
 
 ## Isolation and placement
 
-Every task pod gets a security context from one resolver both executors call (`executor/TaskSecurityResolver.java:69-107`;
+Every task pod gets a security context from one resolver both executors call (`executor/TaskSecurityResolver.java:71-111`;
 `kube/KubeJobsExecutor.java:204,252-254`, `kube/TektonServiceImpl.java:272,450-464`), keyed by the task's
 `spec.securityProfile` (`dispatcher-contract.md`, "Starting"):
 
 | Profile | Pod | Container |
 | --- | --- | --- |
-| `restricted` (also absent) | uid and gid 2000, `runAsNonRoot`, `fsGroup` 2000, seccomp `RuntimeDefault`; the image keeps its own `HOME` and `/tmp`, so a root-built image needs a home uid 2000 can write | no privilege escalation, capabilities drop `ALL` |
+| `restricted` (also absent) | uid and gid 2000, `runAsNonRoot`, `fsGroup` 2000, seccomp `RuntimeDefault`; `HOME=/tmp` unless the task sets `HOME` (uid 2000 has no writable home in an image built to run as root); the image keeps its own `/tmp` | no privilege escalation, capabilities drop `ALL` |
 | `elevated` | the image's own user, `fsGroup` 2000 | privilege escalation allowed; never `privileged` |
 
 Where an elevated pod runs is `dispatcher.tasks.elevated.mode` (`src/main/resources/application.properties:62-66`):
@@ -286,7 +286,7 @@ GKE Sandbox's microVM class), over the all-pods class below; `container` runs it
 capabilities, escalation allowed and seccomp and AppArmor `Unconfined`, which a rootless image build needs and which
 makes it a privileged-level pod, for local and non-production installs only (`docker-compose.yml` sets it); `deny`, the default, ends the task `ProfileNotAllowed`
 before anything is created (`dispatcher/TaskService.java:154`). The dispatcher refuses to start on an unknown mode, or
-on `sandbox` with no class (`executor/TaskSecurityResolver.java:48-59`). It reports `isolation` on the start call:
+on `sandbox` with no class (`executor/TaskSecurityResolver.java:50-61`). It reports `isolation` on the start call:
 `sandbox` when the pod has any runtime class, else `container` (none for a refused task, `dispatcher/TaskService.java:113-116`). No task pod mounts
 a service-account token.
 

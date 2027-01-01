@@ -346,7 +346,7 @@ public class TektonServiceImpl implements TaskExecutor {
         helperKubeService.createTaskEnvVars(
             debug,
             params,
-            envVars,
+            security.environment(envVars),
             helperKubeService.createEnvVar("RESULTS_PATH", "/tekton/results"),
             // Tekton's own results limit (4096 bytes in its default termination-message mode, or
             // the cluster's max-result-size under sidecar-logs) less the array Tekton wraps the

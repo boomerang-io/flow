@@ -138,9 +138,11 @@ public class TektonServiceImplTest {
     Step step = created.getSpec().getTaskSpec().getSteps().get(0);
     assertEquals(false, step.getSecurityContext().getAllowPrivilegeEscalation());
     assertEquals(List.of("ALL"), step.getSecurityContext().getCapabilities().getDrop());
-    // The image keeps its own HOME and /tmp.
+    // HOME moves to /tmp; the image keeps its own /tmp.
     assertTrue(step.getVolumeMounts().stream().noneMatch(m -> "/tmp".equals(m.getMountPath())));
-    assertTrue(step.getEnv().stream().noneMatch(e -> "HOME".equals(e.getName())));
+    assertTrue(
+        step.getEnv().stream()
+            .anyMatch(e -> "HOME".equals(e.getName()) && "/tmp".equals(e.getValue())));
     // The deployment-wide RuntimeClass still applies to a restricted task.
     assertEquals("kata-qemu", created.getSpec().getPodTemplate().getRuntimeClassName());
   }

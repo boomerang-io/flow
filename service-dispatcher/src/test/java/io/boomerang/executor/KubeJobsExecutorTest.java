@@ -355,9 +355,11 @@ public class KubeJobsExecutorTest {
     Container container = pod.getContainers().get(0);
     assertEquals(false, container.getSecurityContext().getAllowPrivilegeEscalation());
     assertEquals(List.of("ALL"), container.getSecurityContext().getCapabilities().getDrop());
-    // The image keeps its own HOME and /tmp.
+    // HOME moves to /tmp; the image keeps its own /tmp.
     assertTrue(container.getVolumeMounts().stream().noneMatch(m -> "/tmp".equals(m.getMountPath())));
-    assertTrue(container.getEnv().stream().noneMatch(e -> "HOME".equals(e.getName())));
+    assertTrue(
+        container.getEnv().stream()
+            .anyMatch(e -> "HOME".equals(e.getName()) && "/tmp".equals(e.getValue())));
   }
 
   @Test

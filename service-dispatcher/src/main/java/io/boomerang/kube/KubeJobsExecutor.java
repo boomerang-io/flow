@@ -222,7 +222,7 @@ public class KubeJobsExecutor implements TaskExecutor {
         helperKubeService.createTaskEnvVars(
             spec.getDebug(),
             task.getParams(),
-            imageResolver.environment(task),
+            security.environment(imageResolver.environment(task)),
             helperKubeService.createEnvVar("RESULTS_PATH", "/dev/termination-log"),
             // The bytes left for result values once the JSON object's envelope for the declared
             // results is taken from the termination message's ceiling, so a task budgets its values.

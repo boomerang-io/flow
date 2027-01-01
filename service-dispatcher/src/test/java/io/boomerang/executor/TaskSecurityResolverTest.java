@@ -55,6 +55,18 @@ class TaskSecurityResolverTest {
   }
 
   @Test
+  void aRestrictedTaskGetsHomeInTmpAndATaskSetHomeWins() {
+    TaskSecurity security = resolver("deny", "", "").resolve(task(null));
+
+    List<TaskEnvVar> environment =
+        security.environment(List.of(new TaskEnvVar("HOME", "/home/me")));
+
+    // Kubernetes takes the last of two variables with one name, so the task's own HOME wins.
+    assertEquals("/tmp", environment.get(0).getValue());
+    assertEquals("/home/me", environment.get(environment.size() - 1).getValue());
+  }
+
+  @Test
   void anElevatedSandboxTaskRunsUnderTheElevatedClassWithNoUserOrPrivilege() {
     TaskSecurity security = resolver("sandbox", "kata", "gvisor").resolve(task("elevated"));
 
@@ -64,6 +76,7 @@ class TaskSecurityResolverTest {
     assertNull(security.pod().getRunAsUser());
     assertTrue(security.container().getAllowPrivilegeEscalation());
     assertNull(security.container().getPrivileged());
+    assertEquals(List.of(), security.environment(List.of()), "an elevated image keeps its own HOME");
   }
 
   @Test

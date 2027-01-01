@@ -1,5 +1,6 @@
 package io.boomerang.executor;
 
+import io.boomerang.dispatcher.sdk.model.TaskEnvVar;
 import io.boomerang.dispatcher.sdk.model.TaskRun;
 import io.fabric8.kubernetes.api.model.AppArmorProfileBuilder;
 import io.fabric8.kubernetes.api.model.CapabilitiesBuilder;
@@ -8,6 +9,7 @@ import io.fabric8.kubernetes.api.model.PodSecurityContextBuilder;
 import io.fabric8.kubernetes.api.model.SecurityContext;
 import io.fabric8.kubernetes.api.model.SecurityContextBuilder;
 import jakarta.annotation.PostConstruct;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -89,7 +91,8 @@ public class TaskSecurityResolver {
               .withCapabilities(new CapabilitiesBuilder().withDrop("ALL").build())
               .build(),
           runtimeClass,
-          isolation);
+          isolation,
+          true);
     }
     SecurityContextBuilder container = new SecurityContextBuilder().withAllowPrivilegeEscalation(true);
     if (CONTAINER.equals(mode)) {
@@ -103,13 +106,32 @@ public class TaskSecurityResolver {
         new PodSecurityContextBuilder().withFsGroup(ID).build(),
         container.build(),
         runtimeClass,
-        isolation);
+        isolation,
+        false);
   }
 
   /**
-   * What a pod gets for its security profile: the contexts, the RuntimeClass (null for none) and
-   * the isolation it reports to the engine. The image keeps its own HOME and {@code /tmp}.
+   * What a pod gets for its security profile: the contexts, the RuntimeClass (null for none), the
+   * isolation it reports to the engine, and for a restricted task {@code HOME=/tmp}, since uid 2000
+   * has no writable home in an image built to run as root.
    */
   public record TaskSecurity(
-      PodSecurityContext pod, SecurityContext container, String runtimeClassName, String isolation) {}
+      PodSecurityContext pod,
+      SecurityContext container,
+      String runtimeClassName,
+      String isolation,
+      boolean homeInTmp) {
+
+    /** The task's environment after {@code HOME=/tmp} where it applies; a task-set HOME wins. */
+    public List<TaskEnvVar> environment(List<TaskEnvVar> taskEnvironment) {
+      List<TaskEnvVar> environment = new ArrayList<>();
+      if (homeInTmp) {
+        environment.add(new TaskEnvVar("HOME", "/tmp"));
+      }
+      if (taskEnvironment != null) {
+        environment.addAll(taskEnvironment);
+      }
+      return environment;
+    }
+  }
 }
