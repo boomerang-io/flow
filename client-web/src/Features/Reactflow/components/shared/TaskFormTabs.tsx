@@ -15,6 +15,13 @@ import { TextArea, Toggle } from "@boomerang-io/carbon-addons-boomerang-react";
 import { FormikProps } from "formik";
 import styles from "./TaskFormTabs.module.scss";
 import {
+  ELEVATED_BY_TEMPLATE_HELPER_TEXT,
+  ELEVATED_HELPER_TEXT,
+  ELEVATED_KEY,
+  ELEVATED_KEYS,
+  ELEVATED_LABEL,
+} from "./elevated";
+import {
   FOREACH_ENABLED_KEY,
   FOREACH_ITEMS_HELPER_TEXT,
   FOREACH_ITEMS_KEY,
@@ -36,7 +43,7 @@ import { TASK_VERSION_KEY, TaskVersionContextValue, VersionFields, useTaskVersio
 const TASK_NAME_KEY = "taskName";
 
 // Every form value the Configure tab owns.
-const CONFIGURE_KEYS = [TASK_VERSION_KEY, ...FOREACH_KEYS, ...RETRY_KEYS];
+const CONFIGURE_KEYS = [TASK_VERSION_KEY, ...FOREACH_KEYS, ...RETRY_KEYS, ...ELEVATED_KEYS];
 
 type TaskResult = { name: string; description: string };
 
@@ -46,6 +53,8 @@ interface TaskFormTabsProps {
   formikProps: FormikProps<any>;
   /** The node type of the task being edited; FOREACH_TASK_TYPES (the types that retry too) get Retry and For each. */
   taskType?: string;
+  /** The task's template is elevated, so the node cannot lower it. */
+  taskElevated?: boolean;
   /** The results the task declares, listed read-only on a Results tab; none means no tab. */
   results?: Array<TaskResult> | null;
 }
@@ -58,7 +67,7 @@ interface TaskFormTabsProps {
  * declares, when it declares any). One Formik form spans every tab, so Apply saves them all. A form
  * with nothing to configure and no results has no tabs: the name alone sits above its inputs.
  */
-export default function TaskFormTabs({ inputs, formikProps, taskType, results: declaredResults }: TaskFormTabsProps) {
+export default function TaskFormTabs({ inputs, formikProps, taskType, taskElevated, results: declaredResults }: TaskFormTabsProps) {
   // A task that declares no results is read from the API with `results: null`, which a default does not replace.
   const results = declaredResults ?? [];
   const { errors, values } = formikProps;
@@ -111,7 +120,7 @@ export default function TaskFormTabs({ inputs, formikProps, taskType, results: d
           {hasConfigureError ? <TabErrorIcon tabName="Configure" /> : null}
         </span>
       ),
-      panel: <ConfigureFields formikProps={formikProps} canRepeat={canRepeat} version={version} />,
+      panel: <ConfigureFields formikProps={formikProps} canRepeat={canRepeat} taskElevated={taskElevated} version={version} />,
     });
   }
   if (hasResults) {
@@ -169,9 +178,11 @@ function ResultsList({ results }: { results: Array<TaskResult> }) {
 function ConfigureFields({
   canRepeat,
   formikProps,
+  taskElevated,
   version,
 }: {
   canRepeat: boolean;
+  taskElevated?: boolean;
   formikProps: FormikProps<any>;
   version: TaskVersionContextValue | null;
 }) {
@@ -182,6 +193,7 @@ function ConfigureFields({
         <>
           <RetryFields formikProps={formikProps} />
           <ForeachFields formikProps={formikProps} />
+          <ElevatedFields formikProps={formikProps} taskElevated={taskElevated} />
         </>
       ) : null}
     </div>
@@ -251,6 +263,23 @@ function RetryFields({ formikProps }: { formikProps: FormikProps<any> }) {
         />
       </div>
     </fieldset>
+  );
+}
+
+// A template that is elevated holds the toggle on and locked; otherwise the node raises the task or leaves it.
+function ElevatedFields({ formikProps, taskElevated }: { formikProps: FormikProps<any>; taskElevated?: boolean }) {
+  const { setFieldValue, values } = formikProps;
+  return (
+    <div className={styles.configure}>
+      <Toggle
+        id={ELEVATED_KEY}
+        label={ELEVATED_LABEL}
+        disabled={taskElevated}
+        onToggle={(checked: boolean) => setFieldValue(ELEVATED_KEY, checked)}
+        toggled={taskElevated || Boolean(values[ELEVATED_KEY])}
+      />
+      <p className={styles.helper}>{taskElevated ? ELEVATED_BY_TEMPLATE_HELPER_TEXT : ELEVATED_HELPER_TEXT}</p>
+    </div>
   );
 }
 

@@ -4,7 +4,7 @@ import PropTypes from "prop-types";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import orderBy from "lodash/orderBy";
-import { Button, ModalBody, ModalFooter } from "@carbon/react";
+import { Button, ModalBody, ModalFooter, Select, SelectItem } from "@carbon/react";
 import { Creatable, ModalForm, TextInput, TextArea } from "@boomerang-io/carbon-addons-boomerang-react";
 import SelectIcon from "Components/SelectIcon";
 import { taskIcons } from "Utils/taskIcons";
@@ -55,6 +55,7 @@ function EditTaskTemplateForm({ closeModal, handleEditTaskTemplateModal, taskTem
         type: templateData.type,
         script: templateData.script ?? "",
         workingDir: templateData.workingDir ?? "",
+        securityProfile: templateData.securityProfile === "elevated" ? "elevated" : "restricted",
         envs: formattedEnvs,
       }}
       validationSchema={Yup.object().shape({
@@ -188,6 +189,16 @@ function EditTaskTemplateForm({ closeModal, handleEditTaskTemplateModal, taskTem
                 onChange={handleChange}
                 value={values.workingDir}
               />
+              <Select
+                id="securityProfile"
+                labelText="Privilege"
+                helperText="Elevated tasks run root-capable with privilege escalation allowed, where this install's dispatcher permits it."
+                onChange={handleChange}
+                value={values.securityProfile}
+              >
+                <SelectItem value="restricted" text="Restricted" />
+                <SelectItem value="elevated" text="Elevated" />
+              </Select>
               <Creatable
                 createKeyValuePair
                 id="envs"

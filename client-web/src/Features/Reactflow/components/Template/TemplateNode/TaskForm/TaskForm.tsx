@@ -6,6 +6,7 @@ import { normaliseInputs } from "Utils/paramsHelper";
 import type { DataDrivenInput, Task, WorkflowNodeData } from "Types";
 import TaskFormTabs from "../../../shared/TaskFormTabs";
 import { foreachInitialValues, foreachValidationShape, taskNameSchema } from "../../../shared/foreach";
+import { elevatedInitialValues } from "../../../shared/elevated";
 import { retryInitialValues, retryValidationShape } from "../../../shared/retry";
 import {
   AutoSuggestInput,
@@ -72,6 +73,7 @@ function WorkflowTaskForm(props: WorkflowTaskFormProps) {
     ),
     ...foreachInitialValues(node.foreach),
     ...retryInitialValues(node.retry),
+    ...elevatedInitialValues(node.elevated),
   };
 
   return (
@@ -103,6 +105,7 @@ function WorkflowTaskForm(props: WorkflowTaskFormProps) {
               inputs={inputs}
               formikProps={formikProps}
               taskType={props.nodeType}
+              taskElevated={task.spec.securityProfile === "elevated"}
               results={task.spec.results}
             />
           </ModalBody>

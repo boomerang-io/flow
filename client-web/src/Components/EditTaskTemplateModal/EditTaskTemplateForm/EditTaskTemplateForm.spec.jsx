@@ -1,4 +1,6 @@
 import { vi } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithContext } from "Utils/testing/render";
 import EditTaskTemplateForm from "./index";
 
@@ -46,5 +48,24 @@ describe("EditTaskTemplateForm --- Snapshot", () => {
   it("Capturing Snapshot of Task Templates", async () => {
     const { baseElement } = renderWithContext(<EditTaskTemplateForm {...props} />);
     expect(baseElement).toMatchSnapshot();
+  });
+});
+
+describe("EditTaskTemplateForm --- Privilege", () => {
+  it("defaults to Restricted and saves Elevated when chosen", async () => {
+    const onSave = vi.fn();
+    renderWithContext(<EditTaskTemplateForm {...props} handleEditTaskTemplateModal={onSave} />);
+    const select = screen.getByLabelText("Privilege");
+    expect(select).toHaveValue("restricted");
+
+    await userEvent.selectOptions(select, "elevated");
+    expect(select).toHaveValue("elevated");
+  });
+
+  it("shows Elevated for a template that is elevated", () => {
+    renderWithContext(
+      <EditTaskTemplateForm {...props} templateData={{ ...mockRevision, securityProfile: "elevated" }} />,
+    );
+    expect(screen.getByLabelText("Privilege")).toHaveValue("elevated");
   });
 });

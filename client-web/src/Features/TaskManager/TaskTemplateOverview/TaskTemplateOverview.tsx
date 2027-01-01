@@ -397,6 +397,8 @@ export function TaskTemplateOverview({
       results: Boolean(values.result) ? values.result : selectedTaskTemplate.spec.results,
       script: values.script ? values.script : selectedTaskTemplate.spec.script,
       workingDir: values.workingDir ? values.workingDir : selectedTaskTemplate.spec.workingDir,
+      // Restricted is the default and saves as absent.
+      securityProfile: values.securityProfile === "elevated" ? "elevated" : undefined,
     };
     const body: Task = {
       name: selectedTaskTemplate.name,
@@ -487,6 +489,7 @@ export function TaskTemplateOverview({
           : selectedTaskTemplate.spec.command ?? "",
         script: selectedTaskTemplate.spec.script ?? "",
         workingDir: selectedTaskTemplate.spec.workingDir ?? "",
+        securityProfile: selectedTaskTemplate.spec.securityProfile === "elevated" ? "elevated" : "restricted",
         result: selectedTaskTemplate.spec.results ?? [],
         envs: selectedTaskTemplate.spec.envs ?? [],
         comments: "",
@@ -590,6 +593,10 @@ export function TaskTemplateOverview({
                     <DetailDataElements value={values.script} label="Script" />
                     <DetailDataElements value={values.workingDir} label="Working Directory" />
                     <DetailDataElements value={values.envs} label="Envs" />
+                    <DetailDataElements
+                      value={values.securityProfile === "elevated" ? "Elevated" : "Restricted"}
+                      label="Privilege"
+                    />
                   </dl>
                 </Tile>
                 <Tile className={styles.editFieldsCard}>

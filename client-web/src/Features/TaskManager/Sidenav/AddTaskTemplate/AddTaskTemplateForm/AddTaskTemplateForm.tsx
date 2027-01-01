@@ -7,6 +7,8 @@ import {
   InlineNotification,
   ModalBody,
   ModalFooter,
+  Select,
+  SelectItem,
 } from "@carbon/react";
 import {
   Creatable,
@@ -178,6 +180,8 @@ function AddTaskTemplateForm({
           : [],
       script: values.script,
       workingDir: values.workingDir,
+      // Restricted is the default and saves as absent.
+      securityProfile: values.securityProfile === "elevated" ? "elevated" : undefined,
     };
     const body: Task = {
       name: values.name,
@@ -238,6 +242,7 @@ function AddTaskTemplateForm({
         command: "",
         script: "",
         workingDir: "",
+        securityProfile: "restricted",
         envs: [],
         fileData: {},
         file: undefined,
@@ -448,6 +453,16 @@ function AddTaskTemplateForm({
                     onChange={handleChange}
                     value={values.workingDir}
                   />
+                  <Select
+                    id="securityProfile"
+                    labelText="Privilege"
+                    helperText="Elevated tasks run root-capable with privilege escalation allowed, where this install's dispatcher permits it."
+                    onChange={handleChange}
+                    value={values.securityProfile}
+                  >
+                    <SelectItem value="restricted" text="Restricted" />
+                    <SelectItem value="elevated" text="Elevated" />
+                  </Select>
                   <Creatable
                     createKeyValuePair
                     id="envs"

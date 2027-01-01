@@ -7,6 +7,7 @@ import { NodeType } from "Constants";
 import { Task, WorkflowNodeData } from "Types";
 import TaskFormTabs from "../../shared/TaskFormTabs";
 import { foreachInitialValues, foreachValidationShape, taskNameSchema } from "../../shared/foreach";
+import { elevatedInitialValues } from "../../shared/elevated";
 import { retryInitialValues, retryValidationShape } from "../../shared/retry";
 import {
   AutoSuggestInput,
@@ -82,6 +83,7 @@ function CustomTaskForm(props: CustomTaskFormProps) {
     ),
     ...foreachInitialValues(node.foreach),
     ...retryInitialValues(node.retry),
+    ...elevatedInitialValues(node.elevated),
   };
 
   return (
@@ -110,7 +112,7 @@ function CustomTaskForm(props: CustomTaskFormProps) {
       {({ inputs, formikProps }) => (
         <ModalForm noValidate className={styles.container} onSubmit={formikProps.handleSubmit}>
           <ModalBody aria-label="inputs">
-            <TaskFormTabs inputs={inputs} formikProps={formikProps} taskType={NodeType.CustomTask} />
+            <TaskFormTabs inputs={inputs} formikProps={formikProps} taskType={NodeType.CustomTask} taskElevated={task.spec.securityProfile === "elevated"} />
           </ModalBody>
           <ModalFooter>
             <Button kind="secondary" onClick={props.closeModal}>

@@ -99,3 +99,21 @@ export function foreachItemSuffix(item: TaskRun, parentName: string): string {
 export function endTaskRunStatus(endTask: TaskRun, workflowRun: WorkflowRun): RunStatus {
   return FAILED_STATUSES.includes(workflowRun.status) ? workflowRun.status : endTask.status;
 }
+
+/** "Elevated · sandbox" for a task run that ran elevated, with where it ran when reported; undefined for a restricted one. */
+export function taskRunPrivilege(taskRun: TaskRun): string | undefined {
+  if (taskRun.spec?.securityProfile !== "elevated") {
+    return undefined;
+  }
+  return taskRun.isolation ? `Elevated · ${taskRun.isolation}` : "Elevated";
+}
+
+const STATUS_REASON_COPY: Record<string, string> = {
+  ProfileNotAllowed:
+    "G'day, this task needs elevated privileges and this install's dispatcher doesn't allow them. An admin can change dispatcher.tasks.elevated.mode to let elevated tasks run.",
+};
+
+/** Friendly text for a status reason the webapp knows; any other reason shows as the engine wrote it. */
+export function statusReasonText(reason?: string): string | undefined {
+  return reason ? (STATUS_REASON_COPY[reason] ?? reason) : reason;
+}

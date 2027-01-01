@@ -114,3 +114,8 @@
     @include type-style("code-01");
   }
 }
+
+.helper {
+  @include type-style("helper-text-01");
+  color: var(--cds-text-02);
+}
