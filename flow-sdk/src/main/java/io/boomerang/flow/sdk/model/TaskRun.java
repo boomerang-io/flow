@@ -11,7 +11,8 @@ import java.util.Map;
  * a for-each task and {@code foreach} is {@code true} on its parent, the run that stands for the
  * items and never runs itself; {@code reusedFromRef} on a task a scoped retry carried over instead of running;
  * {@code attempt} counts the dispatcher's attempts, absent on a task no dispatcher claimed, and
- * {@code attempts} lists the ones a requeue superseded, oldest first. A row
+ * {@code attempts} lists the ones a requeue superseded, oldest first; {@code isolation} is where its
+ * pod ran, {@code sandbox} or {@code container}, as its dispatcher reported. A row
  * from {@code TaskRuns.query} leaves out params, results, spec, annotations and the status
  * message.
  */
@@ -46,7 +47,8 @@ public record TaskRun(
     String reusedFromRef,
     Integer attempt,
     List<RunAttempt> attempts,
-    Boolean foreach) {
+    Boolean foreach,
+    String isolation) {
 
   // Params and the spec are left out: either may carry a secret.
   @Override

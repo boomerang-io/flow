@@ -3,6 +3,7 @@ package io.boomerang.common.model;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.boomerang.common.enums.SecurityProfile;
 import io.boomerang.common.enums.TaskDeletion;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +25,10 @@ public class TaskRunSpec {
   private Boolean debug = false;
   private int timeout;
   private TaskDeletion deletion;
+  // The privilege the task runs with: its template's default, or elevated when its node raised it.
+  private SecurityProfile securityProfile;
+  // Who raised it: the author of the workflow version whose node is elevated. Absent otherwise.
+  private String elevatedBy;
   @JsonIgnore private Map<String, Object> additionalProperties = new HashMap<>();
 
   @JsonAnyGetter

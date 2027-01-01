@@ -23,6 +23,7 @@ public class TaskRunSpec {
   private Integer timeout;
   private TaskDeletion deletion;
   private String securityProfile;
+  private String elevatedBy;
 
   public List<String> getArguments() {
     return arguments;
@@ -107,6 +108,15 @@ public class TaskRunSpec {
 
   public void setSecurityProfile(String securityProfile) {
     this.securityProfile = securityProfile;
+  }
+
+  /** Who raised the task to elevated on its workflow node, or null when its task defaults to it. */
+  public String getElevatedBy() {
+    return elevatedBy;
+  }
+
+  public void setElevatedBy(String elevatedBy) {
+    this.elevatedBy = elevatedBy;
   }
 
   /** Whether the task asks to run elevated; anything but {@code elevated} is restricted. */

@@ -405,6 +405,7 @@ public class DAGUtility {
           if (!Objects.isNull(task.getSpec().getWorkingDir())) {
             taskRunEntity.getSpec().setWorkingDir(task.getSpec().getWorkingDir());
           }
+          applySecurityProfile(taskRunEntity, task, wfRevisionTask, wfRevisionEntity);
           if (!Objects.isNull(task.getSpec().getAdditionalProperties())) {
             taskRunEntity
                 .getSpec()
@@ -457,6 +458,28 @@ public class DAGUtility {
 
   public TaskRunEntity getTaskByType(List<TaskRunEntity> tasks, TaskType type) {
     return tasks.stream().filter(tsk -> type.equals(tsk.getType())).findAny().orElse(null);
+  }
+
+  /**
+   * Set the privilege a new TaskRun runs with: elevated when its task defaults to it or its node
+   * raises it, otherwise restricted. A node only raises, never lowers. When the node raised it, the
+   * author of the workflow version is recorded as who elevated it. The result depends on the
+   * revision alone, so rebuilding a run's task list gives the same answer.
+   */
+  private static void applySecurityProfile(
+      TaskRunEntity taskRunEntity,
+      Task task,
+      WorkflowTask wfRevisionTask,
+      WorkflowRevisionEntity wfRevisionEntity) {
+    boolean byTask = SecurityProfile.elevated.equals(task.getSpec().getSecurityProfile());
+    boolean byNode = Boolean.TRUE.equals(wfRevisionTask.getElevated());
+    taskRunEntity
+        .getSpec()
+        .setSecurityProfile(
+            (byTask || byNode) ? SecurityProfile.elevated : SecurityProfile.restricted);
+    if (byNode && !byTask && wfRevisionEntity.getChangelog() != null) {
+      taskRunEntity.getSpec().setElevatedBy(wfRevisionEntity.getChangelog().getAuthor());
+    }
   }
 
   /*

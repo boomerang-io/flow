@@ -1056,6 +1056,10 @@ public class TaskRunService {
             taskRunEntity.setTimeout(request.getTimeout());
             fields.add("timeout");
           }
+          if (StringUtils.hasText(request.getIsolation())) {
+            taskRunEntity.setIsolation(request.getIsolation());
+            fields.add("isolation");
+          }
           // Persist the request merge for the handler to re-read, field by field: a whole-document
           // save would write back the phase, status and claim read above, undoing a cancel or a
           // reap that landed meanwhile. Only a TaskRun still waiting to run, and still held by the

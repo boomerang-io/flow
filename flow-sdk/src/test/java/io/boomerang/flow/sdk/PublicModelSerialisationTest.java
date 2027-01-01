@@ -71,12 +71,14 @@ class PublicModelSerialisationTest {
             null,
             null,
             null,
+            null,
+            null,
             null);
     TaskRun task =
         new TaskRun(
             "t1", null, "review", null, null, null, null, null, null, List.of(secret), null, null,
             spec, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            null, null, null);
+            null, null, null, null);
     WorkflowRun run =
         new WorkflowRun(
             "r1", null, null, null, null, null, null, null, null, null, null, null, null, null,

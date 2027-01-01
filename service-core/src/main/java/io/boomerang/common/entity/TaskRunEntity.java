@@ -48,6 +48,8 @@ public class TaskRunEntity {
   private String statusMessage;
 
   private String statusReason;
+  // Where the task's pod ran, as its dispatcher reported at start: sandbox or container.
+  private String isolation;
   // The status an event delivered before its wait task was ready; the wait ends with it.
   @JsonIgnore private RunStatus preApprovedStatus;
   @JsonIgnore private String decisionValue;

@@ -16,7 +16,9 @@ public record TaskRunSpec(
     String workingDir,
     Boolean debug,
     Integer timeout,
-    TaskDeletion deletion) {
+    TaskDeletion deletion,
+    SecurityProfile securityProfile,
+    String elevatedBy) {
 
   // The command, arguments, script and environment are left out: any may carry a secret.
   @Override
