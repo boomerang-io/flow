@@ -56,3 +56,4 @@ release on, a record is never edited except to change **Status** (a reversed dec
 | 0047 | [A signed-in user holds a self-service baseline grant, and a setting says whether users create workspaces](0047-a-signed-in-user-holds-a-self-service-baseline-grant.md) | accepted | 2026-10-30 |
 | 0048 | [A finally task is a task node linked from End with the `finally` condition](0048-a-finally-task-is-a-node-linked-from-end-with-the-finally-condition.md) | accepted | 2026-10-30 |
 | 0049 | [Audit is flat per-event documents, captured by an annotation on the routes and written asynchronously](0049-audit-is-flat-per-event-documents-captured-by-annotation-on-the-routes.md) | accepted | 2026-10-15 |
+| 0050 | [A task declares its privilege; the dispatcher decides where an elevated task runs](0050-a-task-declares-its-privilege-and-the-dispatcher-decides-its-isolation.md) | accepted | 2027-01-01 |

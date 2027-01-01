@@ -132,7 +132,7 @@ Each claim is a compare-and-set on one document, so two dispatchers never receiv
 
 | Model | Answers | Fields |
 | --- | --- | --- |
-| `DispatchTaskRun` | The task poll, start and end | `id`, `type`, `name`, `labels`, `timeout` (minutes; null or 0 is unguarded), `params`, `results` (the task's declared results), `workspace`, `spec`, `status`, `phase`, `taskRef` (the task's slug form, as the `task` filter takes it, resolved from the stored id once per answer; a task the catalogue no longer holds keeps its id, `dispatcher/DispatcherService.java:140-148`), `workflowRef`, `workflowRunRef`, `index` (on a for-each item), `statusReason` (on a terminate order, why the task ended), `attempt` (which attempt the order is for: 1 plus one per requeue of any cause) and `attempts` (the attempts a requeue superseded, oldest first: `number`, `claimedAt`, `endedAt`, `duration`, `status`, `statusReason`, `statusMessage`, `dispatcherRef`; absent on a first attempt), so a dispatcher that applies its own retry budget can count the engine's, and `retry` (`max`, the node's `retry.max`, absent when the node asked for none; `failures`, the reported failures the engine has already retried, never its own requeues of an attempt that never ran), so a handler knows whether a failure it reports now will be retried: the engine retries while `failures < max` (`engine/TaskRunService.java:1209-1210`), so a node gets `max + 1` attempts and the SDK's `TaskRun.isLastAttempt()` reads `failures >= max`, true with no `retry`. The state rides on the hand-out form the dispatcher service builds, never the public model (`dispatcher/model/DispatchTaskRun.java:41-48`, `dispatcher/model/HandOutTaskRun.java`, `dispatcher/DispatcherService.java:127-148`) |
+| `DispatchTaskRun` | The task poll, start and end | `id`, `type`, `name`, `labels`, `timeout` (minutes; null or 0 is unguarded), `params`, `results` (the task's declared results), `workspace`, `spec`, `status`, `phase`, `taskRef` (the task's slug form, as the `task` filter takes it, resolved from the stored id once per answer; a task the catalogue no longer holds keeps its id, `dispatcher/DispatcherService.java:140-148`), `workflowRef`, `workflowRunRef`, `index` (on a for-each item), `statusReason` (on a terminate order, why the task ended), `attempt` (which attempt the order is for: 1 plus one per requeue of any cause) and `attempts` (the attempts a requeue superseded, oldest first: `number`, `claimedAt`, `endedAt`, `duration`, `status`, `statusReason`, `statusMessage`, `dispatcherRef`; absent on a first attempt), so a dispatcher that applies its own retry budget can count the engine's, and `retry` (`max`, the node's `retry.max`, absent when the node asked for none; `failures`, the reported failures the engine has already retried, never its own requeues of an attempt that never ran), so a handler knows whether a failure it reports now will be retried: the engine retries while `failures < max` (`engine/TaskRunService.java:1213-1214`), so a node gets `max + 1` attempts and the SDK's `TaskRun.isLastAttempt()` reads `failures >= max`, true with no `retry`. The state rides on the hand-out form the dispatcher service builds, never the public model (`dispatcher/model/DispatchTaskRun.java:41-48`, `dispatcher/model/HandOutTaskRun.java`, `dispatcher/DispatcherService.java:127-148`) |
 | `DispatchWorkflowRun` | The workflow poll and its start | `id`, `status`, `phase`, `workflowRef`, `labels`, `workspace`, `statusReason` (the typed cause the engine ended the run with, when it had one, `dispatcher/model/DispatchWorkflowRun.java:24`) |
 
 A task run in the answer is one of two orders (`sdk/model/TaskRun.java:44-55`):
@@ -181,8 +181,15 @@ item is admitted, and mounts the run's workspace as the parent does (`engine/Tas
 ## Starting
 
 `PUT /taskrun/{id}/start` carries `dispatcherRef` (the registered id) and answers with the `DispatchTaskRun`
-(`engine/TaskRunService.java:1027-1077`); `labels`, `annotations`, `params` and a `timeout` it MAY carry are merged
-while the task still waits to run (`:1039-1070`). The dispatcher MUST NOT run the task when the answer's phase is
+(`engine/TaskRunService.java:1027-1081`); `labels`, `annotations`, `params`, a `timeout` and `isolation` (where the
+task's pod runs: `sandbox` under a runtime class, or `container` on the node's shared kernel) it MAY carry are merged
+while the task still waits to run, and `isolation` is kept on the task run (`:1036-1073`).
+
+**Privilege.** `spec.securityProfile` is `restricted` or `elevated`, set for every task the engine creates: elevated
+when its task defaults to it or its node says `elevated: true` (a node only raises), with `spec.elevatedBy` naming the
+author of the workflow version when a node raised it (`engine/DAGUtility.java`, `applySecurityProfile`). Absent, as
+from an older engine, means restricted. How a dispatcher honours it is its own; one that will not run an elevated task
+ends it `ProfileNotAllowed`, which no retry changes (`common/model/StatusReason.java`). The dispatcher MUST NOT run the task when the answer's phase is
 `completed` (it was cancelled while being handed over) or when the engine answers 4xx; when the engine cannot be
 reached it MAY run it, since the end is still fenced on the claim. The engine moves the task to running
 asynchronously, so `queued` in the answer is normal (`engine/TaskExecutionService.java:304-343`).
@@ -190,23 +197,23 @@ asynchronously, so `queued` in the answer is normal (`engine/TaskExecutionServic
 ## Ending
 
 `PUT /taskrun/{id}/end` carries `dispatcherRef`, `status`, `statusReason`, `statusMessage` and `results`
-(`engine/TaskRunService.java:1079-1165`).
+(`engine/TaskRunService.java:1083-1169`).
 
 - `status` is `succeeded`, `failed` or `invalid`, and absent means `succeeded`; anything else is
-  `400 TASKRUN_INVALID_END_STATUS` (`:1114-1120`).
+  `400 TASKRUN_INVALID_END_STATUS` (`:1118-1124`).
 - A request naming a dispatcher that no longer holds the claim is `409 TASKRUN_CLAIM_SUPERSEDED` and changes nothing,
   including an end that arrives after the engine requeued the attempt, whether or not the claim has been released
-  for another attempt yet: a dispatcher holds a task only in `queued` or `running` (`:1307-1322`). A request without
+  for another attempt yet: a dispatcher holds a task only in `queued` or `running` (`:1311-1326`). A request without
   `dispatcherRef` is not fenced, so a dispatcher MUST send it.
 - `results` SHOULD carry only the result names the task declares; the engine merges what arrives by name, and the
   caps below bound its size.
 - `retryable: false` marks a failure final: the engine never requeues it, whatever the reason or the node's `retry`
-  (`common/model/TaskRunEndRequest.java:37`, `engine/TaskRunService.java:1181`); absent or `true` leaves the engine's
+  (`common/model/TaskRunEndRequest.java:37`, `engine/TaskRunService.java:1185`); absent or `true` leaves the engine's
   rules to decide, so every retry is the engine's and every attempt is on the run.
 - `statusReason` is one of the engine's known reasons (`common/model/StatusReason.java`), of which the SDK's
   `StatusReason` is the subset a dispatcher sends (`StatusReasonTest`); any other value is an ordinary failure. Five
   mean the task did not run to an end and are requeued with backoff on the timed-out claimant's budget of three, then
-  failed (`common/model/StatusReason.java:60-66`, `engine/TaskRunService.java:1189-1208`); the requeue keeps the claim,
+  failed (`common/model/StatusReason.java:61-67`, `engine/TaskRunService.java:1193-1212`); the requeue keeps the claim,
   so the next attempt waits for the termination order that removes any work left behind (`:287-310`):
 
 | Reason | Send when |
@@ -223,7 +230,7 @@ dispatcher whose results limit covers an envelope SHOULD tell the task what is l
 | Cap | Property (`service-core/src/main/resources/application.properties:244-245`) | Where checked | Effect |
 | --- | --- | --- | --- |
 | Params | `flow.engine.task.params.max-bytes=16384` | Before admission (`engine/TaskExecutionService.java:237-253`) | The task ends `invalid` with a `PARAMS_TOO_LARGE` message and never becomes claimable |
-| Results (storage guard) | `flow.engine.task.results.max-bytes=1048576` (1 MB) | In `TaskRunService.end` (`engine/TaskRunService.java:1123-1137`) | Status becomes `failed` with a `RESULTS_TOO_LARGE` message and `statusReason=ResultsTooLarge`; the oversize results are not persisted |
+| Results (storage guard) | `flow.engine.task.results.max-bytes=1048576` (1 MB) | In `TaskRunService.end` (`engine/TaskRunService.java:1127-1141`) | Status becomes `failed` with a `RESULTS_TOO_LARGE` message and `statusReason=ResultsTooLarge`; the oversize results are not persisted |
 
 A for-each item is capped like any task; the parent collects the items' values into arrays with no cap of its own
 (`engine/TaskExecutionService.java:976-1021`), and fails `ResultsTooLarge` if MongoDB refuses them as over 16 MB (`:1011-1020`).
@@ -248,16 +255,16 @@ for a poll still held at the timeout waits out its lease (`sdk/Dispatcher.java:1
 
 A task's log is read through core alone: `GET /api/v2/taskrun/{id}/log` authorizes the reader and scrubs the run's
 secrets (`workflow/WorkflowRunService.java:574-610`), and reads from one of three sources
-(`engine/TaskRunService.java:1331-1352`, `engine/LogClient.java:100-159`):
+(`engine/TaskRunService.java:1335-1356`, `engine/LogClient.java:100-159`):
 
 | Source | When |
 | --- | --- |
-| The stored log | The dispatcher uploaded one: `PUT /taskrun/{id}/log?dispatcherRef=<id>`, the log as `text/plain`, fenced on the claim like start and end (`engine/TaskRunService.java:1377-1394`). Core stores it as a log-scoped artifact of the run, kept for the "Task Log Retention" setting (7 days by default), and answers 204; a later upload for the same task run replaces it, and so does one that overlaps it - the upload refused by the run-and-name unique index takes over the record the other stored (`workflow/ArtifactService.java:406-455`; `data-model.md`, "Artifacts"). 409 `TASKRUN_CLAIM_SUPERSEDED`: another dispatcher holds the claim. 413 `TASKRUN_LOG_TOO_LARGE`: over `flow.engine.task.log.max-bytes` (10 MiB), refused whole, never truncated. 503 `ARTIFACTS_NOT_CONFIGURED`: core has no artifact store, which a dispatcher SHOULD take as final for its life. 503 `TASKRUN_LOGS_DISABLED`: the "Store Task Logs" setting is off, which MAY be switched back on, so a dispatcher SHOULD keep offering. |
+| The stored log | The dispatcher uploaded one: `PUT /taskrun/{id}/log?dispatcherRef=<id>`, the log as `text/plain`, fenced on the claim like start and end (`engine/TaskRunService.java:1381-1398`). Core stores it as a log-scoped artifact of the run, kept for the "Task Log Retention" setting (7 days by default), and answers 204; a later upload for the same task run replaces it, and so does one that overlaps it - the upload refused by the run-and-name unique index takes over the record the other stored (`workflow/ArtifactService.java:406-455`; `data-model.md`, "Artifacts"). 409 `TASKRUN_CLAIM_SUPERSEDED`: another dispatcher holds the claim. 413 `TASKRUN_LOG_TOO_LARGE`: over `flow.engine.task.log.max-bytes` (10 MiB), refused whole, never truncated. 503 `ARTIFACTS_NOT_CONFIGURED`: core has no artifact store, which a dispatcher SHOULD take as final for its life. 503 `TASKRUN_LOGS_DISABLED`: the "Store Task Logs" setting is off, which MAY be switched back on, so a dispatcher SHOULD keep offering. |
 | The dispatcher's live route | The claim's dispatcher registered `logsUrl`: core calls it with `workflowRef`, `workflowRunRef` and `taskRunRef` as query parameters and `Authorization: Bearer <logsToken>`, and relays the stream (`engine/LogClient.java:71-87`). What answers there (the pod, Loki) is the dispatcher's own. |
 | A message | Neither answers: a 200 whose body says no log is available (`engine/LogClient.java:43-45`), or that the dispatcher could not be reached or refused the read (`:51-53`, `:153-155`). Nothing on core names a dispatcher; a dispatcher that wants its running tasks followed registers a `logsUrl`. |
 
 While the task runs, the live route answers; a log stored during this attempt, after the current claim was made
-(`engine/TaskRunService.java:1356-1361`), answers instead when the claim's dispatcher registered no `logsUrl` or its
+(`engine/TaskRunService.java:1360-1365`), answers instead when the claim's dispatcher registered no `logsUrl` or its
 route fails before answering (`engine/LogClient.java:145-152`). So a mid-run snapshot never hides the live stream, a
 requeued task never serves its earlier attempt's log, and a stream that fails part way is not restarted from the
 stored copy. With no stored copy, an unreachable or refusing route answers 200 with a line saying so (`:51-53`,
@@ -322,8 +329,8 @@ Every other type runs inside the engine; `TaskType` (`common/enums/TaskType.java
 | --- | --- |
 | `start`, `end` | Structural nodes of the graph; never executed |
 | `template`, `custom`, `script`, `generic`, `ai` | Wait for a dispatcher |
-| `uploadartifact`, `downloadartifact` | Wait for a dispatcher. The engine fills the link params when it hands the task out (`dispatcher/DispatcherService.java:327-353`), verifies an upload when it ends, ends an optional download of a missing artifact `succeeded` with `found=false` without dispatching it, and sets `found=true` on a dispatched download that succeeds unless its end carried a value (`engine/TaskRunService.java:1234-1271`; `data-model.md`, "Artifacts"). Flow's Kubernetes dispatcher runs the default worker's `artifact upload` or `artifact download`; an SDK dispatcher can use `ArtifactTransfer` ("SDK") |
-| `decision` | Evaluates the branch and ends `succeeded`; a switch skipped or failed before it ran made no decision and takes no branch (`engine/DAGUtility.java:570-573`) |
+| `uploadartifact`, `downloadartifact` | Wait for a dispatcher. The engine fills the link params when it hands the task out (`dispatcher/DispatcherService.java:327-353`), verifies an upload when it ends, ends an optional download of a missing artifact `succeeded` with `found=false` without dispatching it, and sets `found=true` on a dispatched download that succeeds unless its end carried a value (`engine/TaskRunService.java:1238-1275`; `data-model.md`, "Artifacts"). Flow's Kubernetes dispatcher runs the default worker's `artifact upload` or `artifact download`; an SDK dispatcher can use `ArtifactTransfer` ("SDK") |
+| `decision` | Evaluates the branch and ends `succeeded`; a switch skipped or failed before it ran made no decision and takes no branch (`engine/DAGUtility.java:593-596`) |
 | `acquirelock`, `releaselock` | Take or release a row in the `task_locks` collection; acquire parks as waiting until the lock is free |
 | `runworkflow` | Submit a child workflow run with the node's params other than `workflowRef` and `wait` (`engine/TaskExecutionService.java:1435-1440`). Ends `succeeded` at once, or with `wait=true` parks as waiting and takes the child's terminal status and results; may run for each item, one child per item (`execution-model.md`, "Child workflows") |
 | `runscheduledworkflow`, `setwfstatus`, `setwfproperty` | Schedule another workflow to run later, or write the run's status message or a workflow-scoped param, then end |
