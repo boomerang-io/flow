@@ -45,6 +45,8 @@ public class TaskRun {
   private String statusMessage;
 
   private String statusReason;
+  // Where the task's pod ran, as its dispatcher reported at start: sandbox or container.
+  private String isolation;
   private String taskRef;
   private Integer taskVersion;
   private String workflowRef;

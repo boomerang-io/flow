@@ -3,7 +3,9 @@ package io.boomerang.workflow.tekton;
 import static io.boomerang.common.util.ParameterUtil.getTektonParamType;
 
 import io.boomerang.common.enums.ConfigType;
+import io.boomerang.common.enums.SecurityProfile;
 import io.boomerang.common.model.*;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -51,6 +53,10 @@ public class TektonConverter {
     annotations.put("boomerang.io/displayName", task.getDisplayName());
     annotations.put("boomerang.io/version", task.getVersion());
     annotations.put("boomerang.io/verified", task.isVerified());
+    // Tekton has no field for the task's privilege, so the Tekton form carries it here.
+    if (task.getSpec() != null && task.getSpec().getSecurityProfile() != null) {
+      annotations.put("boomerang.io/securityProfile", task.getSpec().getSecurityProfile().name());
+    }
     tektonTask.setMetadata(metadata);
 
     TektonSpec spec = new TektonSpec();
@@ -131,6 +137,16 @@ public class TektonConverter {
       }
       annotations.remove("boomerang.io/version");
       annotations.remove("boomerang.io/verified");
+      // Read back into the typed field; an unknown value leaves the task restricted.
+      Object securityProfile = annotations.remove("boomerang.io/securityProfile");
+      if (securityProfile != null) {
+        task.getSpec()
+            .setSecurityProfile(
+                Arrays.stream(SecurityProfile.values())
+                    .filter(profile -> profile.name().equals(securityProfile.toString()))
+                    .findFirst()
+                    .orElse(null));
+      }
       Object abstractParams = annotations.get("boomerang.io/params");
       if (abstractParams != null) {
         // Deserialized annotations hold generic maps, not AbstractParam objects — convert them.

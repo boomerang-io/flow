@@ -564,6 +564,66 @@ exports[`EditTaskTemplateForm --- Snapshot > Capturing Snapshot of Task Template
           </div>
         </div>
         <div
+          class="cds--form-item"
+        >
+          <div
+            class="cds--select"
+          >
+            <label
+              class="cds--label"
+              dir="auto"
+              for="securityProfile"
+            >
+              Privilege
+            </label>
+            <div
+              class="cds--select-input__wrapper"
+            >
+              <select
+                aria-describedby="select-helper-text-id-[generated-id]"
+                class="cds--select-input"
+                id="securityProfile"
+                title=""
+              >
+                <option
+                  class="cds--select-option"
+                  value="restricted"
+                >
+                  Restricted
+                </option>
+                <option
+                  class="cds--select-option"
+                  value="elevated"
+                >
+                  Elevated
+                </option>
+              </select>
+              <svg
+                aria-hidden="true"
+                class="cds--select__arrow"
+                fill="currentColor"
+                focusable="false"
+                height="16"
+                preserveAspectRatio="xMidYMid meet"
+                viewBox="0 0 16 16"
+                width="16"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M8 11 3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"
+                />
+              </svg>
+            </div>
+            <div
+              class="cds--form__helper-text"
+              dir="auto"
+              id="select-helper-text-id-[generated-id]"
+            >
+              Elevated tasks run root-capable with privilege escalation allowed, where this install's dispatcher permits it.
+            </div>
+          </div>
+        </div>
+        <div
           class="cds--bmrg-creatable"
         >
           <div

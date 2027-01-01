@@ -22,4 +22,7 @@ public class TaskRunStartRequest {
    * record. Absent on the legacy protocol, which is accepted unfenced.
    */
   private String dispatcherRef;
+
+  /** Where the task's pod runs: {@code sandbox} or {@code container}, reported by the dispatcher. */
+  private String isolation;
 }

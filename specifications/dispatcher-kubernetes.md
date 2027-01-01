@@ -16,7 +16,7 @@ list and run a second dispatcher deployment with `flow.dispatcher.task-types=ai`
 
 ## Flow's dispatcher
 
-`TaskService` is the task handler and runs each task through a `TaskExecutor` (`dispatcher/TaskService.java:118-180`);
+`TaskService` is the task handler and runs each task through a `TaskExecutor` (`dispatcher/TaskService.java:132-204`);
 `WorkflowService` is the workflow handler and provisions each claimed run's volume
 (`dispatcher/WorkflowService.java:37-57`); both are wired in `config/DispatcherConfig.java:40-59`.
 
@@ -37,9 +37,9 @@ list and run a second dispatcher deployment with `flow.dispatcher.task-types=ai`
   reached (`sdk/TaskRunner.java:394-414`). A claim for a type it did not register is skipped (`:149-179`).
 - **Termination.** A terminate order signals the running task and calls `TaskService.cancel`, which cancels the
   runtime object, and reports nothing, not even when there is nothing left to cancel (`sdk/TaskRunner.java:445-457`,
-  `dispatcher/TaskService.java:101-105`).
+  `dispatcher/TaskService.java:115-119`).
 - **End.** Any executor exception ends the task `failed` with a typed `statusReason` and the results the task wrote
-  before it failed (`error/TaskExecutionException.java:28-33`, `dispatcher/TaskService.java:89-99`); "Starting a
+  before it failed (`error/TaskExecutionException.java:28-33`, `dispatcher/TaskService.java:97-107`); "Starting a
   task" below lists the reasons for a task that never started or whose cluster could not be reached. The `statusMessage` is the Job's or TaskRun's
   condition first, then the task container's exit code and termination reason and the last 20 lines of its log, at
   most 4096 bytes, while its pod can still be read (`kube/KubeHelperService.java:393-470`). The container's
@@ -51,7 +51,7 @@ list and run a second dispatcher deployment with `flow.dispatcher.task-types=ai`
   with `DispatcherStopping`, which the engine requeues at once; a task already running then reports nothing, so its
   lease lapses and the engine hands it out again (`sdk/Dispatcher.java:140-189`; `dispatcher-contract.md`, "Leases
   and heartbeat"). Both executors then adopt the object still running under the task's labels rather than create a
-  second one (`kube/KubeJobsExecutor.java:185-197`, `kube/TektonServiceImpl.java:220-233`).
+  second one (`kube/KubeJobsExecutor.java:186-198`, `kube/TektonServiceImpl.java:223-236`).
 - **Storage.** It provisions a claimed run's volume before `workflowrun/{id}/start` (`sdk/WorkflowRunner.java:42-72`),
   and every `flow.dispatcher.workspace.reconcile-ms` (60 s) lists the volumes it holds from the cluster and asks which
   may go (`dispatcher/WorkspaceReconciler.java:57-72`).
@@ -70,7 +70,7 @@ list and run a second dispatcher deployment with `flow.dispatcher.task-types=ai`
   log shipper's labelmap names them (`boomerang_io_taskrun_ref`, `boomerang_io_workflow_ref`) and its container,
   `task` or `step-task`, as `container` (`dispatcher/LogService.java:140-151`). The pod is the one the executor's runtime object owns, selected by the label
   that object stamps on it, which the executor keeps from `create` until the stored log has been read
-  (`executor/TaskExecutor.java:29-40`, `dispatcher/TaskService.java:170-171`, `:209-214`); a task this instance is not running,
+  (`executor/TaskExecutor.java:29-40`, `dispatcher/TaskService.java:194-195`, `:233-238`); a task this instance is not running,
   or one that started before it last restarted, falls back to the first pod under the task labels
   (`kube/KubeLogService.java:58-95`, `:97-116`). A running pod's log is followed and every read is written and flushed at once
   (`kube/KubeLogService.java:135-157`, `:273-283`); the route flushes the servlet response, because Spring 7 makes the
@@ -78,23 +78,23 @@ list and run a second dispatcher deployment with `flow.dispatcher.task-types=ai`
   with one "Waiting for the task's container to start" line and followed once it starts, or told it has not started
   after five minutes (`kube/KubeLogService.java:159-194`); a finished pod is read once (`:190-200`). With
   `flow.dispatcher.logs.upload` (on) a finished task's pod log is read before the runtime object is deleted and stored
-  with the engine, where it is served first and outlives the pod (`dispatcher/TaskService.java:168-218`;
+  with the engine, where it is served first and outlives the pod (`dispatcher/TaskService.java:192-242`;
   `dispatcher-contract.md`, "Logs").
 
 ## Executors
 
 `TaskExecutor` has six methods: `create`, `watch`, `cancel`, `delete`, `runtimePodSelector`, `forgetRuntimeObject` (`executor/TaskExecutor.java:12-40`).
-`TaskService` requires an image (`dispatcher/TaskService.java:122-127`), falls back to `kube.task.timeout` (60
+`TaskService` requires an image (`dispatcher/TaskService.java:136-141`), falls back to `kube.task.timeout` (60
 minutes) whenever the task run carries no timeout or 0 (`:85-87`), runs `create` then `watch` (`:138-139`), and
 deletes the runtime object per the task run's `spec.deletion` (`:81-83`, `:172-176`). The engine always sets it from
 the admin "Deletion Policy" (`task`/`deletion.policy`: `Never`, the default, `OnSuccess` or `Always`;
 `service-core/src/main/java/io/boomerang/engine/DAGUtility.java:74-87`, `:420`), so the fallback `kube.task.deletion`
 never applies. The delete runs off the dispatch thread, through a self proxy to an `@Async` method, after a one-second
-grace (`dispatcher/TaskService.java:44`, `:64-66`, `:220-234`).
+grace (`dispatcher/TaskService.java:45`, `:67-69`, `:244-258`).
 
 Whatever the deletion policy says, a finished runtime object is removed `kube.task.ttlDays` (7) days after
 completion, so retention means the same on both executors. The Jobs executor stamps `ttlSecondsAfterFinished` and
-Kubernetes collects the Job (`kube/KubeJobsExecutor.java:260`). Tekton ships no such controller, so
+Kubernetes collects the Job (`kube/KubeJobsExecutor.java:265`). Tekton ships no such controller, so
 `dispatcher/TaskRuntimeReconciler.java` sweeps instead: on the `tekton` executor, every
 `flow.dispatcher.task.reconcile-ms` (hourly; off with `flow.dispatcher.task.reconcile.enabled=false`) a tick lists
 the TaskRuns carrying this dispatcher's own product and tier labels (`kube/KubeHelperService.java:333-335`), deletes
@@ -113,49 +113,49 @@ still gets `kube.task.timeout` as a per-pod backstop.
 
 | `dispatcher.executor` | Class | Runtime object | Timeout | Results channel | Cancel |
 | --- | --- | --- | --- | --- | --- |
-| `tekton` (default) | `kube/TektonServiceImpl.java:59-61` | One Tekton v1 `TaskRun` with an inline `taskSpec` and a single step named `task` (`kube/TektonServiceImpl.java:385-402`, `:442-476`) | `spec.timeout` in minutes (`kube/TektonServiceImpl.java:431`, `:466`) | `status.results` (`kube/TektonServiceImpl.java:563-568`, `:587-597`); a 4096-byte overflow is detected from the last line of the pod log (`kube/KubeServiceImpl.java:237-261`) | Overwrite the status condition with `TaskRunCancelled` (`kube/TektonServiceImpl.java:652-693`) |
-| `kube-jobs` | `kube/KubeJobsExecutor.java:72-74` | One `batch/v1` `Job` (`kube/KubeJobsExecutor.java:258-274`); `restartPolicy`, `backoffLimit` and `ttlSecondsAfterFinished` from `kube.task.*` (`kube/KubeJobsExecutor.java:238`, `:259-260`) | `activeDeadlineSeconds` = minutes × 60 (`kube/KubeJobsExecutor.java:261`) | Termination message at `/dev/termination-log`, a JSON object or Tekton's `[{key,value}]` array (`kube/KubeJobsExecutor.java:224`, `:234-235`; `executor/TerminationMessageParser.java:35-62`) | Delete the Job and its script ConfigMap (`kube/KubeJobsExecutor.java:586-608`) |
+| `tekton` (default) | `kube/TektonServiceImpl.java:61-63` | One Tekton v1 `TaskRun` with an inline `taskSpec` and a single step named `task` (`kube/TektonServiceImpl.java:381-398`, `:438-474`) | `spec.timeout` in minutes (`kube/TektonServiceImpl.java:427`, `:461`) | `status.results` (`kube/TektonServiceImpl.java:561-566`, `:585-595`); a 4096-byte overflow is detected from the last line of the pod log (`kube/KubeServiceImpl.java:237-261`) | Overwrite the status condition with `TaskRunCancelled` (`kube/TektonServiceImpl.java:650-691`) |
+| `kube-jobs` | `kube/KubeJobsExecutor.java:74-76` | One `batch/v1` `Job` (`kube/KubeJobsExecutor.java:263-279`); `restartPolicy`, `backoffLimit` and `ttlSecondsAfterFinished` from `kube.task.*` (`kube/KubeJobsExecutor.java:242`, `:264-265`) | `activeDeadlineSeconds` = minutes × 60 (`kube/KubeJobsExecutor.java:266`) | Termination message at `/dev/termination-log`, a JSON object or Tekton's `[{key,value}]` array (`kube/KubeJobsExecutor.java:227`, `:238-239`; `executor/TerminationMessageParser.java:37-64`) | Delete the Job and its script ConfigMap (`kube/KubeJobsExecutor.java:591-613`) |
 
 Both executors hold one thread per task in a reconcile loop: a label-selector watch is the fast path, and every
 `kube.timeout.reconcileSeconds` (30) the loop re-reads the object by name, applies the same terminal logic, and
-re-opens the watch if it was closed (`kube/KubeJobsExecutor.java:429-485`, `kube/TektonServiceImpl.java:499-581`); it
+re-opens the watch if it was closed (`kube/KubeJobsExecutor.java:434-490`, `kube/TektonServiceImpl.java:497-579`); it
 gives up at the timeout plus `kube.timeout.watchGraceMinutes` (2). A Job whose pod count reports a failure before its
 `Failed` condition exists is held until the condition arrives, so a deadline kill is reported as `DeadlineExceeded`
 rather than `JobFailed`; after `kube.timeout.failedConditionGraceSeconds` (60) without a condition it is reported as
 `JobFailed` (`executor/JobWatcher.java:14-22`). Every attempt of a task carries the same labels, so `create` adopts
 an object under them only while it is still running — a Job with no true `Complete` or `Failed` condition
-(`kube/KubeJobsExecutor.java:185-197`, `:285-295`), a TaskRun whose `Succeeded` condition is absent or `Unknown`
-(`kube/TektonServiceImpl.java:220-233`, `:490-496`) — and otherwise creates a new one beside the finished attempt.
+(`kube/KubeJobsExecutor.java:186-198`, `:290-300`), a TaskRun whose `Succeeded` condition is absent or `Unknown`
+(`kube/TektonServiceImpl.java:223-236`, `:488-494`) — and otherwise creates a new one beside the finished attempt.
 Each watch is bound, by name, to the object its attempt created or adopted: events and the reconcile for any other
-Job or TaskRun are ignored (`executor/JobWatcher.java:29-31`, `kube/KubeJobsExecutor.java:458-464`;
-`kube/TaskWatcher.java:19-21`, `kube/TektonServiceImpl.java:539-545`). The pod read for the start check, the failure
+Job or TaskRun are ignored (`executor/JobWatcher.java:29-31`, `kube/KubeJobsExecutor.java:463-469`;
+`kube/TaskWatcher.java:19-21`, `kube/TektonServiceImpl.java:537-543`). The pod read for the start check, the failure
 reason and detail, and the termination message is that object's own, selected by the label its controller stamps on
-it — `job-name` on a Job's pod, `tekton.dev/taskRun` on a TaskRun's (`kube/KubeJobsExecutor.java:160-162`, `:434`,
-`kube/TektonServiceImpl.java:92-95`, `:514`) — never another attempt's pod under the same task labels. A Tekton cancel
-marks every TaskRun still running under the labels (`kube/TektonServiceImpl.java:666-683`). The Jobs executor
+it — `job-name` on a Job's pod, `tekton.dev/taskRun` on a TaskRun's (`kube/KubeJobsExecutor.java:161-163`, `:439`,
+`kube/TektonServiceImpl.java:96-99`, `:512`) — never another attempt's pod under the same task labels. A Tekton cancel
+marks every TaskRun still running under the labels (`kube/TektonServiceImpl.java:664-681`). The Jobs executor
 mounts a `script` task's body from a per-task ConfigMap at
-`/scripts/script`, which MUST start with a shebang (`kube/KubeJobsExecutor.java:351-391`); Tekton runs it as the
-step's `script` (`kube/TektonServiceImpl.java:389-393`).
+`/scripts/script`, which MUST start with a shebang (`kube/KubeJobsExecutor.java:356-396`); Tekton runs it as the
+step's `script` (`kube/TektonServiceImpl.java:385-389`).
 
 **Starting a task.** Starting is bounded apart from running, and a task that never started, or whose cluster could not
 be reached, is handed back rather than failed:
 
 | Situation | Reported as | Then |
 | --- | --- | --- |
-| Create refused by a namespace quota (403 "exceeded quota") | `ExceededQuota` (`dispatcher/TaskService.java:144-147`) | the engine requeues it |
-| Create refused by an admission webhook | `AdmissionDenied` (`dispatcher/TaskService.java:150-153`) | the task fails |
-| A create or watch the API server did not answer (a connect or read timeout, a refused connection: a client exception with no HTTP status whose cause is an I/O failure) or answered with a 5xx | `ClusterUnavailable` (`dispatcher/TaskService.java:153-158`, `:182-197`) | the engine requeues it; the termination order removes any object the create made before the next attempt |
+| Create refused by a namespace quota (403 "exceeded quota") | `ExceededQuota` (`dispatcher/TaskService.java:168-171`) | the engine requeues it |
+| Create refused by an admission webhook | `AdmissionDenied` (`dispatcher/TaskService.java:174-177`) | the task fails |
+| A create or watch the API server did not answer (a connect or read timeout, a refused connection: a client exception with no HTTP status whose cause is an I/O failure) or answered with a 5xx | `ClusterUnavailable` (`dispatcher/TaskService.java:177-182`, `:206-221`) | the engine requeues it; the termination order removes any object the create made before the next attempt |
 | A container held on an image it cannot pull (`ErrImagePull`, `ImagePullBackOff`, `InvalidImageName`, `ImageInspectError`) for `kube.timeout.startFailureGraceSeconds` (60) | `ImagePull` (`executor/PodStartWatch.java:19-20`, `:48-57`) | the runtime object is deleted; the task fails |
 | A container that cannot be created (`CreateContainerConfigError`, `CreateContainerError`) for the same grace | `DispatchError` (`executor/PodStartWatch.java:22-23`) | the runtime object is deleted; the task fails |
 | The pod still Pending (unschedulable, held by a quota, never created) `kube.timeout.startMinutes` (15; 0 is off) after the watch began | `StartTimeout` (`executor/PodStartWatch.java:61-68`) | the runtime object is deleted; the engine requeues it |
 
 Each reconcile tick reads the task's pod, every container and init container, until the pod leaves Pending
-(`kube/KubeHelperService.java:482-516`, `kube/KubeJobsExecutor.java:470-484`, `kube/TektonServiceImpl.java:550-560`).
+(`kube/KubeHelperService.java:482-516`, `kube/KubeJobsExecutor.java:475-489`, `kube/TektonServiceImpl.java:548-558`).
 The engine requeues `ExceededQuota`, `StartTimeout` and `ClusterUnavailable` (and `RateLimited`, which this dispatcher
 never sends) on the budget the contract gives (`dispatcher-contract.md`, "Ending"). Any other 4xx stays `DispatchError`.
 A requeue keeps the claim, so before the next attempt is claimable the engine hands the task back as a termination
-order, and `cancel` deletes the Job (`kube/KubeJobsExecutor.java:587-608`) or marks the running TaskRun cancelled
-(`kube/TektonServiceImpl.java:652-683`) under the task's labels; the task never runs twice at once. A create whose
+order, and `cancel` deletes the Job (`kube/KubeJobsExecutor.java:592-613`) or marks the running TaskRun cancelled
+(`kube/TektonServiceImpl.java:650-681`) under the task's labels; the task never runs twice at once. A create whose
 reply was lost is covered the same way, and an attempt claimed again with no order in between adopts the object
 instead (above).
 
@@ -170,7 +170,7 @@ environment variables, a later row winning on a name collision (`kube/KubeHelper
 | Proxy | `PROXY_HOST`, `PROXY_PORT`, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and their lower-case forms, when `proxy.enable=true` (`kube/KubeHelperService.java:90-107`) |
 | `DEBUG`, `CI`, `FLOW_VERSION` | The run's debug flag, `true`, and the dispatcher's `flow.version` |
 | `RESULTS_PATH` | `/tekton/results` (a directory, one file per result) on Tekton; `/dev/termination-log` (one file) on Jobs |
-| `RESULTS_MAX_BYTES` | The bytes the task may spend on result values: the results limit less the envelope its declared results take ("Results on Kubernetes"). The limit is `4096` on Jobs (`kube/KubeJobsExecutor.java:81`, `:225-230`) and `tekton.results.maxBytes` on Tekton, default `4096`, raised to the cluster's `max-result-size` under sidecar logs (`kube/TektonServiceImpl.java:356-361`). A task budgets against it rather than a constant of its own |
+| `RESULTS_MAX_BYTES` | The bytes the task may spend on result values: the results limit less the envelope its declared results take ("Results on Kubernetes"). The limit is `4096` on Jobs (`kube/KubeJobsExecutor.java:83`, `:228-233`) and `tekton.results.maxBytes` on Tekton, default `4096`, raised to the cluster's `max-result-size` under sidecar logs (`kube/TektonServiceImpl.java:352-357`). A task budgets against it rather than a constant of its own |
 | `PARAM_NAMES` | The original param names, comma-separated, so a library can map `PARAM_PRIVATEKEY` back to `privateKey` |
 | `PARAM_<NAME>` | One per param; the name upper-cased with any character outside `[A-Za-z0-9_]` replaced by `_` (`kube/KubeHelperService.java:170-172`); a string value as is, null as empty, anything else JSON-encoded (`kube/KubeHelperService.java:179-187`). Two params that fold to one name fail the task (`kube/KubeHelperService.java:142-155`) |
 | `TRACEPARENT` | The task's W3C trace context, derived from its run and task run ids, on every task (`dispatcher-contract.md`, "Trace context"; `executor/TaskImageResolver.java:89`) |
@@ -180,7 +180,7 @@ There is no `/params` file directory and no `PARAMS` JSON variable; large inputs
 the param carrying the path. An item of a for-each task carries `item` and `index` like any other param, so the
 container sees `PARAM_ITEM` and `PARAM_INDEX`. A secret-typed param is built into `PARAM_<NAME>` exactly as a string;
 there is no per-task Kubernetes Secret, so anyone who can read the pod spec can read it. On Tekton every param is also
-a param of the TaskRun object (`kube/TektonServiceImpl.java:363-378`), so its value is in the TaskRun as well as the
+a param of the TaskRun object (`kube/TektonServiceImpl.java:359-374`), so its value is in the TaskRun as well as the
 pod.
 
 ## Results on Kubernetes
@@ -192,8 +192,8 @@ Kubernetes truncates a container termination message at 4096 bytes and the trunc
 (`executor/TerminationMessageParser.java:35-62`), and the Jobs executor fails the task with `ResultsTooLarge` when the
 last line of the pod log is Kubernetes' own too-large line or when the unparseable message is at the ceiling; a short
 unparseable message is a task writing something that is not a results payload, so it is logged and carries no
-results (`kube/KubeJobsExecutor.java:548-565`). On Tekton the overflow fails the TaskRun itself and is mapped the same
-way (`kube/TektonServiceImpl.java:612-614`). When the task declares results, the Jobs executor keeps only those names
+results (`kube/KubeJobsExecutor.java:553-570`). On Tekton the overflow fails the TaskRun itself and is mapped the same
+way (`kube/TektonServiceImpl.java:610-612`). When the task declares results, the Jobs executor keeps only those names
 (`executor/TerminationMessageParser.java:64-73`).
 
 The 4096 bytes hold the whole payload, its envelope included, so `RESULTS_MAX_BYTES` is the limit less the envelope
@@ -213,7 +213,7 @@ ASCII costs its UTF-8 bytes unless the task's encoder escapes it. A payload over
 exactly as above. On Jobs a task can avoid the escaping of a structured value: the parser keeps a JSON object or array
 written raw as its JSON text (`executor/TerminationMessageParser.java:51-56`), so `{"plan":{"a":1}}` stores the same
 `{"a":1}` as `{"plan":"{\"a\":1}"}` in four bytes fewer. On Tekton a result is a file read back as a string
-(`kube/TektonServiceImpl.java:587-597`), so JSON in it is escaped in the message whatever the task writes. Under
+(`kube/TektonServiceImpl.java:585-595`), so JSON in it is escaped in the message whatever the task writes. Under
 sidecar logs the envelope is taken from `tekton.results.maxBytes` all the same, which errs low.
 
 ## Run labels on Kubernetes objects
@@ -235,15 +235,15 @@ failing the volume with a 422.
 ## Volumes and workspaces
 
 Every task gets `/data`, a per-pod `emptyDir`, memory-backed when `kube.task.storage.data.memory=true` and the task's
-`worker.storage.data.memory` param is `true` (`kube/KubeJobsExecutor.java:297-323`,
-`kube/TektonServiceImpl.java:276-299`). Shared storage is one workspace per run, declared on the workflow and copied
+`worker.storage.data.memory` param is `true` (`kube/KubeJobsExecutor.java:302-328`,
+`kube/TektonServiceImpl.java:270-294`). Shared storage is one workspace per run, declared on the workflow and copied
 onto the run and each task run with its `mountPath` settled (`dispatcher-contract.md`, "Storage"). The dispatcher
 provisions one persistent volume claim keyed by the run id, labelled `boomerang.io/tier=workspace` and
 `boomerang.io/workspace-ref=<run id>` (`kube/KubeHelperService.java:345-355`), before the run starts
 (`dispatcher/WorkflowService.java:37-57`), and deletes it when its reconciliation finds the run completed
 (`dispatcher/WorkspaceReconciler.java:57-72`). No volume is shared between runs, a retry and its origin included:
 files that must survive a run are artifacts with scope `workflow` (`data-model.md`, "Artifacts"). Both executors mount
-that one claim at the task run's path (`kube/KubeJobsExecutor.java:326-349`; `kube/TektonServiceImpl.java:249-267`,
+that one claim at the task run's path (`kube/KubeJobsExecutor.java:331-354`; `kube/TektonServiceImpl.java:243-261`,
 one declaration and one binding named `workspace`), `/workspace` when it names none
 (`kube/KubeHelperService.java:533-538`). Finished task pods still hold the claim, so under `Never` it stays
 `Terminating` until retention removes them.
@@ -271,23 +271,41 @@ its revision and is refused at submit with `WORKFLOW_STORAGE_REMOVED` until it i
 
 ## Isolation and placement
 
-`dispatcher.tasks.runtimeClassName` sets the pod `runtimeClassName` (gVisor, Kata, confidential containers) for every
-task the deployment runs: on the pod spec for Jobs (`kube/KubeJobsExecutor.java:248-250`) and on the TaskRun's pod
-template for Tekton (`kube/TektonServiceImpl.java:452-458`). There is no per-task isolation field: a different tier is
-a second dispatcher deployment with its own name and task types. Node selector, tolerations, host aliases and the
-image pull secret are likewise per deployment (`dispatcher.tasks.*`, `kube.image.pullSecret`;
-`kube/KubeJobsExecutor.java:241-244`, `kube/TektonServiceImpl.java:459-462`); `dispatcher.tasks.serviceaccount` is
-set on Jobs only (`kube/KubeJobsExecutor.java:245-247`). Empty toleration or host-alias entries are dropped before
+Every task pod gets a security context from one resolver both executors call (`executor/TaskSecurityResolver.java:71-111`;
+`kube/KubeJobsExecutor.java:204,252-254`, `kube/TektonServiceImpl.java:272,450-464`), keyed by the task's
+`spec.securityProfile` (`dispatcher-contract.md`, "Starting"):
+
+| Profile | Pod | Container |
+| --- | --- | --- |
+| `restricted` (also absent) | uid and gid 2000, `runAsNonRoot`, `fsGroup` 2000, seccomp `RuntimeDefault`; `HOME=/tmp` unless the task sets `HOME` (uid 2000 has no writable home in an image built to run as root); the image keeps its own `/tmp` | no privilege escalation, capabilities drop `ALL` |
+| `elevated` | the image's own user, `fsGroup` 2000 | privilege escalation allowed; never `privileged` |
+
+Where an elevated pod runs is `dispatcher.tasks.elevated.mode` (`src/main/resources/application.properties:62-66`):
+`sandbox` gives it `dispatcher.tasks.elevated.runtimeClassName` (a VM runtime such as Kata, AWS Nitro Sandboxes or
+GKE Sandbox's microVM class), over the all-pods class below; `container` runs it on the node's kernel as the image's user with the default
+capabilities, escalation allowed and seccomp and AppArmor `Unconfined`, which a rootless image build needs and which
+makes it a privileged-level pod, for local and non-production installs only (`docker-compose.yml` sets it); `deny`, the default, ends the task `ProfileNotAllowed`
+before anything is created (`dispatcher/TaskService.java:154`). The dispatcher refuses to start on an unknown mode, or
+on `sandbox` with no class (`executor/TaskSecurityResolver.java:50-61`). It reports `isolation` on the start call:
+`sandbox` when the pod has any runtime class, else `container` (none for a refused task, `dispatcher/TaskService.java:113-116`). A task pod mounts
+no service-account token unless `dispatcher.tasks.serviceaccount` names an account, which is how a task is given
+Kubernetes API access.
+
+`dispatcher.tasks.runtimeClassName` sets the pod `runtimeClassName` for every task the deployment runs. Node selector,
+tolerations, host aliases and the image pull secret are per deployment (`dispatcher.tasks.*`, `kube.image.pullSecret`;
+`kube/KubeJobsExecutor.java:244-247`, `kube/TektonServiceImpl.java:453-456`), and `dispatcher.tasks.serviceaccount`
+is the task pods' service account on both executors. Empty toleration or host-alias entries are dropped before
 dispatch, so a `[]` or `[{}]` default never reaches the API server (`kube/KubeHelperService.java:189-204`). Tasks,
-claims and ConfigMaps are created in `kube.namespace`, or the kubeconfig context's namespace when it is blank; the
-dispatcher refuses to start when neither resolves (`config/KubeClientConfig.java:31-45`).
+claims and ConfigMaps are created in `kube.namespace`, or the kubeconfig context's namespace when it is blank, which
+may differ from the dispatcher's own so tasks run apart from the platform; the dispatcher refuses to start when neither
+resolves (`config/KubeClientConfig.java:31-45`).
 
 ## Container resources
 
 Every task container carries the requests and limits one shared resolver reads from configuration
 (`executor/TaskResourceResolver.java:66-86`), so the sizing is the same on both executors: the Jobs executor sets it
-on the task container (`kube/KubeJobsExecutor.java:233`) and the Tekton executor on the step's `computeResources`
-(`kube/TektonServiceImpl.java:400`).
+on the task container (`kube/KubeJobsExecutor.java:236`) and the Tekton executor on the step's `computeResources`
+(`kube/TektonServiceImpl.java:397`).
 
 | Property | Default | Applied as |
 | --- | --- | --- |
@@ -318,11 +336,11 @@ Kubernetes-only.
 An `ai` revision declares its image and command (`dispatcher-contract.md`, "AI tasks"), and this dispatcher runs them
 exactly as it does for `custom` or `template`: a revision with an image and no command runs the image's own
 entrypoint, and one with no image is refused as `NO_TASK_IMAGE` (`executor/TaskImageResolver.java:124-143`,
-`dispatcher/TaskService.java:122-127`). There is no worker-image property: every `ai` revision declares its image.
+`dispatcher/TaskService.java:136-141`). There is no worker-image property: every `ai` revision declares its image.
 That image MUST start with one of `flow.dispatcher.ai.image-prefixes` (comma-separated, default `boomerangio/task-ai`,
 which admits every tag and digest of the Boomerang workers `task-ai` and `task-ai-coding`); the dispatcher refuses any
 other `ai` task before it creates anything, failing it with `statusReason=ImageNotAllowed` and a message naming the
-image and the property (`dispatcher/TaskService.java:128-134`, `executor/TaskImageResolver.java:71-77`), so a
+image and the property (`dispatcher/TaskService.java:142-148`, `executor/TaskImageResolver.java:75-85`), so a
 dispatcher registered for `ai` stays the egress zone for the workers alone unless an operator adds a prefix. An `ai`
 task never runs a script (`executor/TaskImageResolver.java:149-151`).
 

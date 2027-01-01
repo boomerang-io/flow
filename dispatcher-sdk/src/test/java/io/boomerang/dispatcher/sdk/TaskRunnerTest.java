@@ -407,6 +407,33 @@ class TaskRunnerTest {
   }
 
   @Test
+  void theStartCarriesTheIsolationTheHandlerReports() {
+    TaskHandler handler =
+        new TaskHandler() {
+          @Override
+          public TaskResult run(TaskRun task, TaskContext context) {
+            return TaskResult.empty();
+          }
+
+          @Override
+          public String isolation(TaskRun task) {
+            return "sandbox";
+          }
+        };
+
+    runner(handler).accept(runOrder());
+
+    assertThat(engine.startRequests.get(0).getIsolation()).isEqualTo("sandbox");
+  }
+
+  @Test
+  void aHandlerThatReportsNoIsolationSendsNone() {
+    runner((task, context) -> TaskResult.empty()).accept(runOrder());
+
+    assertThat(engine.startRequests.get(0).getIsolation()).isNull();
+  }
+
+  @Test
   void anAcceptedStartGoesAhead() {
     engine.startAnswers.add(() -> answer(RunPhase.queued, RunStatus.ready));
 

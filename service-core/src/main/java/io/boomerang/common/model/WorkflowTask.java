@@ -57,6 +57,12 @@ public class WorkflowTask {
   // Optional - absent or true mounts the run's workspace, false opts this task out
   // Not supported by all integrations
   private Boolean workspace;
+  // Optional - true runs this task elevated whatever its template's default. It only raises: a
+  // template that defaults to elevated runs elevated either way.
+  private Boolean elevated;
+  // Who raised it, recorded by the server when the node was first saved elevated; a request's value
+  // is ignored. Absent on a node that is not elevated.
+  private String elevatedBy;
   // Optional - run this task once per item of a list. Absent runs the task once.
   private WorkflowTaskForeach foreach;
   private Map<String, Object> unknownFields = new HashMap<>();

@@ -319,6 +319,8 @@ components:
       type: "object"
     CanvasNodeData:
       properties:
+        elevated:
+          type: "boolean"
         foreach:
           $ref: "#/components/schemas/WorkflowTaskForeach"
         name:
@@ -1716,6 +1718,8 @@ components:
         index:
           format: "int32"
           type: "integer"
+        isolation:
+          type: "string"
         labels:
           additionalProperties:
             type: "string"
@@ -1925,6 +1929,8 @@ components:
           type:
           - "string"
           - "null"
+        elevatedBy:
+          type: "string"
         envs:
           items:
             $ref: "#/components/schemas/TaskEnvVar"
@@ -1939,6 +1945,11 @@ components:
           type:
           - "string"
           - "null"
+        securityProfile:
+          enum:
+          - "restricted"
+          - "elevated"
+          type: "string"
         timeout:
           format: "int32"
           type: "integer"
@@ -1972,6 +1983,11 @@ components:
             $ref: "#/components/schemas/ResultSpec"
           type: "array"
         script:
+          type: "string"
+        securityProfile:
+          enum:
+          - "restricted"
+          - "elevated"
           type: "string"
         workingDir:
           type: "string"
@@ -3010,6 +3026,10 @@ components:
           items:
             $ref: "#/components/schemas/WorkflowTaskDependency"
           type: "array"
+        elevated:
+          type: "boolean"
+        elevatedBy:
+          type: "string"
         foreach:
           $ref: "#/components/schemas/WorkflowTaskForeach"
         labels:

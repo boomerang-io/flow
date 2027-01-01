@@ -1451,6 +1451,7 @@ public class WorkflowService {
           nodeData.setWorkspace(task.getWorkspace());
           nodeData.setTimeout(task.getTimeout());
           nodeData.setRetry(task.getRetry());
+          nodeData.setElevated(task.getElevated());
           node.setData(nodeData);
           nodes.add(node);
           taskNameToNodeId.put(task.getName(), node.getId());
@@ -1523,6 +1524,7 @@ public class WorkflowService {
           task.setWorkspace(node.getData().getWorkspace());
           task.setTimeout(node.getData().getTimeout());
           task.setRetry(node.getData().getRetry());
+          task.setElevated(node.getData().getElevated());
 
           List<WorkflowTaskDependency> dependencies = new LinkedList<>();
           edges.stream()
@@ -1878,6 +1880,7 @@ public class WorkflowService {
 
     WorkflowRevisionEntity wfRevisionEntity = createWorkflowRevisionEntity(request, 1);
     keepSecretValues(wfRevisionEntity, null);
+    stampElevatedBy(wfRevisionEntity, null);
     wfEntity = workflowRepository.save(wfEntity);
     request.setId(wfEntity.getId());
     wfRevisionEntity.setWorkflowRef(wfEntity.getId());
@@ -1888,6 +1891,43 @@ public class WorkflowService {
     Workflow workflow = modelOf(wfEntity, wfRevisionEntity);
     LOGGER.debug("Workflow: {} (version {})", workflow.getId(), workflow.getVersion());
     return ResponseEntity.ok(workflow);
+  }
+
+  /**
+   * Record who raised each elevated node, whatever the request says: a node elevated in the
+   * previous revision keeps the name recorded then, and one elevated now takes the caller's name.
+   * A node not elevated records no one. A caller with no identity records no one.
+   */
+  private void stampElevatedBy(WorkflowRevisionEntity revision, WorkflowRevisionEntity previous) {
+    if (revision.getTasks() == null) {
+      return;
+    }
+    Map<String, String> recorded =
+        (previous == null || previous.getTasks() == null)
+            ? Map.of()
+            : previous.getTasks().stream()
+                .filter(t -> Boolean.TRUE.equals(t.getElevated()) && t.getElevatedBy() != null)
+                .collect(
+                    Collectors.toMap(WorkflowTask::getName, WorkflowTask::getElevatedBy, (a, b) -> a));
+    String caller = null;
+    boolean callerResolved = false;
+    for (WorkflowTask task : revision.getTasks()) {
+      if (!Boolean.TRUE.equals(task.getElevated())) {
+        task.setElevatedBy(null);
+      } else if (recorded.containsKey(task.getName())) {
+        task.setElevatedBy(recorded.get(task.getName()));
+      } else {
+        if (!callerResolved) {
+          // The changelog's own rule: a user is shown by name, a token by its name.
+          ChangeLog author = new ChangeLog();
+          author.setAuthor(taskService.currentActorRef());
+          taskService.switchChangeLogAuthorToUserName(author);
+          caller = author.getAuthor();
+          callerResolved = true;
+        }
+        task.setElevatedBy(caller);
+      }
+    }
   }
 
   private WorkflowRevisionEntity createWorkflowRevisionEntity(Workflow request, Integer version) {
@@ -2329,6 +2369,7 @@ public class WorkflowService {
     }
     newWorkflowRevisionEntity = createWorkflowRevisionEntity(workflow, version);
     keepSecretValues(newWorkflowRevisionEntity, workflowRevisionEntity);
+    stampElevatedBy(newWorkflowRevisionEntity, workflowRevisionEntity);
     if (replace) {
       newWorkflowRevisionEntity.setId(workflowRevisionEntity.getId());
     }

@@ -120,7 +120,7 @@ describe("Task config form --- Parameters and Configure tabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
     expect(screen.queryByLabelText("Items")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: "Run for each item" }));
 
     expect(await screen.findByLabelText("Items")).toBeInTheDocument();
     expect(within(screen.getByRole("tab", { name: /Configure/ })).getByText("For each")).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe("Task config form --- Parameters and Configure tabs", () => {
     renderTabbedTaskForm();
 
     fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: "Run for each item" }));
     fireEvent.change(await screen.findByLabelText("Items"), { target: { value: "not a list" } });
 
     expect(await screen.findByLabelText("Configure has an error")).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe("Task config form --- Parameters and Configure tabs", () => {
     renderTabbedTaskForm({ onSave });
 
     fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: "Run for each item" }));
     fireEvent.change(await screen.findByLabelText("Items"), { target: { value: '["a", "b"]' } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));

@@ -18,6 +18,7 @@ public abstract class StatusReason {
   public static final String OOM_KILLED = "OOMKilled";
   public static final String IMAGE_PULL = "ImagePull";
   public static final String IMAGE_NOT_ALLOWED = "ImageNotAllowed";
+  public static final String PROFILE_NOT_ALLOWED = "ProfileNotAllowed";
   public static final String ADMISSION_DENIED = "AdmissionDenied";
   public static final String RESULTS_TOO_LARGE = "ResultsTooLarge";
 
@@ -72,6 +73,7 @@ public abstract class StatusReason {
   public static final Set<String> NOT_RETRIABLE =
       Set.of(
           IMAGE_NOT_ALLOWED,
+          PROFILE_NOT_ALLOWED,
           ADMISSION_DENIED,
           RESULTS_TOO_LARGE,
           DISPATCH_PREPARE_FAILED,

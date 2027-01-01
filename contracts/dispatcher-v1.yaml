@@ -491,6 +491,8 @@ components:
           type: "boolean"
         dispatcherRef:
           type: "string"
+        isolation:
+          type: "string"
     DispatchTaskRun:
       type: "object"
       properties:
@@ -670,6 +672,13 @@ components:
           - "Never"
           - "OnSuccess"
           - "Always"
+        securityProfile:
+          type: "string"
+          enum:
+          - "restricted"
+          - "elevated"
+        elevatedBy:
+          type: "string"
     TaskRunEndRequest:
       type: "object"
       properties:

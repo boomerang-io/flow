@@ -142,8 +142,9 @@ class DispatcherContractTest {
               .properties()
               .forEach(
                   entry -> {
-                    if (entry.getValue().has("enum")) {
-                      Class<?> type = properties.get(entry.getKey()).getRawClass();
+                    Class<?> type = properties.get(entry.getKey()).getRawClass();
+                    // A string field may list its values in the contract without an SDK enum.
+                    if (entry.getValue().has("enum") && type.isEnum()) {
                       List<String> known =
                           Arrays.stream(type.getEnumConstants()).map(Object::toString).toList();
                       entry

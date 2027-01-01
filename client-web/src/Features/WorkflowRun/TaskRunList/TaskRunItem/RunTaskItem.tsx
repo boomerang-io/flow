@@ -5,7 +5,7 @@ import { ComposedModal } from "@boomerang-io/carbon-addons-boomerang-react";
 import ReactMarkdown from "react-markdown";
 import FormattedDate from "Components/FormattedDate";
 import dateHelper, { formatDuration, DATETIME_DISPLAY_FORMAT } from "Utils/dateHelper";
-import { foreachItemSuffix, foreachParentSummary } from "Utils/taskRunHelper";
+import { foreachItemSuffix, foreachParentSummary, statusReasonText, taskRunPrivilege } from "Utils/taskRunHelper";
 import { ExecutionStatusCopy, NodeType, PASSWORD_CONSTANT, executionStatusIcon } from "Constants";
 import { Action, Param, RunPhase, RunStatus, SimpleApprover, TaskRun, WorkflowRun } from "Types";
 import ManualTaskModal from "./ManualTaskModal";
@@ -106,6 +106,11 @@ function RunTaskItem({
         <div className={`${styles.status} ${statusClassName}`}>
           <Icon aria-label={taskRun.status} className={styles.statusIcon} />
           <p>{ExecutionStatusCopy[taskRun.status]}</p>
+          {taskRunPrivilege(taskRun) ? (
+            <Tag className={styles.reusedTag} size="sm" type="magenta" data-testid="taskitem-privilege">
+              {taskRunPrivilege(taskRun)}
+            </Tag>
+          ) : null}
           {/* Carried over by a scoped retry: its results and log are the origin task run's. */}
           {taskRun.reusedFromRef && (
             <Tag className={styles.reusedTag} size="sm" type="gray" title="Carried over from the origin run">
@@ -337,7 +342,7 @@ function ForeachItemRow({ item, parentName }: { item: TaskRun; parentName: strin
       </div>
       {isFailed && item.statusReason ? (
         <p className={styles.itemReason} data-testid="foreach-item-reason">
-          {item.statusReason}
+          {statusReasonText(item.statusReason)}
         </p>
       ) : null}
       <div className={styles.itemFooter}>
@@ -506,8 +511,19 @@ function TaskRunDetail({ taskRun }: TaskRunDetailModalProps) {
       </section>
       <section className={styles.detailedSection}>
         <span className={styles.sectionHeader}>Reason</span>
-        <p className={styles.sectionDetail}>{taskRun.statusReason || "---"}</p>
+        <p className={styles.sectionDetail} title={taskRun.statusReason}>
+          {statusReasonText(taskRun.statusReason) || "---"}
+        </p>
       </section>
+      {taskRunPrivilege(taskRun) ? (
+        <section className={styles.detailedSection}>
+          <span className={styles.sectionHeader}>Privilege</span>
+          <p className={styles.sectionDetail}>
+            {taskRunPrivilege(taskRun)}
+            {taskRun.spec.elevatedBy ? ` (elevated by ${taskRun.spec.elevatedBy})` : ""}
+          </p>
+        </section>
+      ) : null}
       {attempts.length > 0 ? (
         <section className={styles.detailedSection}>
           <span className={styles.sectionHeader}>Attempts</span>

@@ -33,6 +33,7 @@ function EditTaskTemplateModal({ isActive, isOldVersion, setFieldValue, taskTemp
     setFieldValue("envs", newEnvs);
     setFieldValue("script", newValues.script);
     setFieldValue("workingDir", newValues.workingDir);
+    setFieldValue("securityProfile", newValues.securityProfile);
   };
   return (
     <ComposedModal

@@ -17,6 +17,14 @@ public interface TaskHandler {
   TaskResult run(TaskRun task, TaskContext context) throws Exception;
 
   /**
+   * Where the task's pod runs, {@code sandbox} or {@code container}, sent to the engine when the
+   * task starts; null sends nothing.
+   */
+  default String isolation(TaskRun task) {
+    return null;
+  }
+
+  /**
    * Stop any work held for a task the engine has cancelled, timed out or requeued. Called for
    * every terminate order, including one for a task this process is not running - work may have
    * outlived an earlier process - so nothing left to stop is the ordinary case. The SDK reports no

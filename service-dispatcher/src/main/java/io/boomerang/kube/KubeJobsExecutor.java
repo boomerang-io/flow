@@ -17,6 +17,8 @@ import io.boomerang.executor.ResultsBudget;
 import io.boomerang.executor.TaskExecutor;
 import io.boomerang.executor.TaskImageResolver;
 import io.boomerang.executor.TaskResourceResolver;
+import io.boomerang.executor.TaskSecurityResolver;
+import io.boomerang.executor.TaskSecurityResolver.TaskSecurity;
 import io.boomerang.executor.TerminationMessageParser;
 import io.fabric8.kubernetes.api.model.ConfigMap;
 import io.fabric8.kubernetes.api.model.ConfigMapBuilder;
@@ -93,6 +95,8 @@ public class KubeJobsExecutor implements TaskExecutor {
 
   @Autowired protected TaskResourceResolver resourceResolver;
 
+  @Autowired protected TaskSecurityResolver securityResolver;
+
   @Value("${kube.timeout.watchGraceMinutes}")
   private long watchGraceMinutes;
 
@@ -137,9 +141,6 @@ public class KubeJobsExecutor implements TaskExecutor {
 
   @Value("${dispatcher.tasks.tolerations}")
   private String kubeWorkerTolerations;
-
-  @Value("${dispatcher.tasks.runtimeClassName}")
-  private String kubeWorkerRuntimeClassName;
 
   private KubernetesClient client;
 
@@ -200,6 +201,7 @@ public class KubeJobsExecutor implements TaskExecutor {
     List<VolumeMount> volumeMounts = new ArrayList<>();
     addDataVolume(volumes, volumeMounts, task.getParams());
     addWorkspaceVolume(volumes, volumeMounts, workflowRef, workflowRunRef, task.getWorkspace());
+    TaskSecurity security = securityResolver.resolve(task);
 
     List<String> containerCommand =
         addScriptOrCommand(
@@ -220,7 +222,7 @@ public class KubeJobsExecutor implements TaskExecutor {
         helperKubeService.createTaskEnvVars(
             spec.getDebug(),
             task.getParams(),
-            imageResolver.environment(task),
+            security.environment(imageResolver.environment(task)),
             helperKubeService.createEnvVar("RESULTS_PATH", "/dev/termination-log"),
             // The bytes left for result values once the JSON object's envelope for the declared
             // results is taken from the termination message's ceiling, so a task budgets its values.
@@ -231,6 +233,7 @@ public class KubeJobsExecutor implements TaskExecutor {
     container.setVolumeMounts(volumeMounts);
     // Null when nothing is configured, so the container carries no resources block at all.
     container.setResources(resourceResolver.requirements());
+    container.setSecurityContext(security.container());
     container.setTerminationMessagePath("/dev/termination-log");
     container.setTerminationMessagePolicy("File");
 
@@ -245,9 +248,11 @@ public class KubeJobsExecutor implements TaskExecutor {
     if (kubeWorkerServiceAccount != null && !kubeWorkerServiceAccount.isBlank()) {
       podSpec.setServiceAccountName(kubeWorkerServiceAccount);
     }
-    if (kubeWorkerRuntimeClassName != null && !kubeWorkerRuntimeClassName.isBlank()) {
-      podSpec.setRuntimeClassName(kubeWorkerRuntimeClassName);
-    }
+    podSpec.setSecurityContext(security.pod());
+    podSpec.setRuntimeClassName(security.runtimeClassName());
+    // No service account token unless the operator names an account for task pods, which is how
+    // a task is given Kubernetes API access.
+    podSpec.setAutomountServiceAccountToken(namesServiceAccount() ? null : Boolean.FALSE);
 
     ObjectMeta podMeta = new ObjectMeta();
     podMeta.setLabels(taskLabels);
@@ -623,5 +628,9 @@ public class KubeJobsExecutor implements TaskExecutor {
         .withPropagationPolicy(DeletionPropagation.BACKGROUND)
         .delete();
     deleteConfigMaps(taskLabels);
+  }
+
+  private boolean namesServiceAccount() {
+    return kubeWorkerServiceAccount != null && !kubeWorkerServiceAccount.isBlank();
   }
 }

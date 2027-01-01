@@ -358,6 +358,8 @@ public class ParameterManager {
     copy.setDebug(spec.getDebug());
     copy.setTimeout(spec.getTimeout());
     copy.setDeletion(spec.getDeletion());
+    copy.setSecurityProfile(spec.getSecurityProfile());
+    copy.setElevatedBy(spec.getElevatedBy());
     copy.setCommand(spec.getCommand() != null ? new ArrayList<>(spec.getCommand()) : null);
     copy.setArguments(spec.getArguments() != null ? new ArrayList<>(spec.getArguments()) : null);
     if (spec.getEnvs() != null) {

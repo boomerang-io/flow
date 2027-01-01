@@ -244,3 +244,30 @@ describe("TaskItem --- Attempt", () => {
     expect(within(second).getByTestId("foreach-item-attempt")).toHaveTextContent("attempt 2");
   });
 });
+
+describe("TaskItem --- Privilege", () => {
+  it("tags an elevated task with where it ran and who raised it", async () => {
+    const elevated: TaskRun = {
+      ...taskRun,
+      isolation: "sandbox",
+      spec: { ...taskRun.spec, securityProfile: "elevated", elevatedBy: "Tyson Lawrie" },
+    };
+    renderWithRouter(<TaskItem {...props} taskRun={elevated} />);
+
+    expect(screen.getByTestId("taskitem-privilege")).toHaveTextContent("Elevated · sandbox");
+    await userEvent.click(screen.getByRole("button", { name: "View Details" }));
+    expect(await screen.findByText(/elevated by Tyson Lawrie/)).toBeInTheDocument();
+  });
+
+  it("shows nothing extra for a restricted task", () => {
+    renderWithRouter(<TaskItem {...props} />);
+    expect(screen.queryByTestId("taskitem-privilege")).not.toBeInTheDocument();
+  });
+
+  it("explains a ProfileNotAllowed reason", async () => {
+    const refused: TaskRun = { ...taskRun, status: RunStatus.Failed, statusReason: "ProfileNotAllowed" };
+    renderWithRouter(<TaskItem {...props} taskRun={refused} />);
+    await userEvent.click(screen.getByRole("button", { name: "View Details" }));
+    expect(await screen.findByText(/dispatcher\.tasks\.elevated\.mode/)).toBeInTheDocument();
+  });
+});

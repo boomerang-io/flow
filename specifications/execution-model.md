@@ -57,9 +57,9 @@ Dispatchers pull work; the engine never pushes. A dispatcher long-polls `Dispatc
   log upload is refused with `409 TASKRUN_CLAIM_SUPERSEDED` before its body is merged unless its `dispatcherRef`
   matches `claim.by` and the task is `queued` or `running`, the only phases a dispatcher holds a task in; a reaped
   claim a termination hand-off released and a requeued task in `pending` with its claim kept both refuse
-  (`engine/TaskRunService.java:1307-1322`, called at `:1035`, `:1088`, `:1382`). The handler re-checks the claimant on
+  (`engine/TaskRunService.java:1311-1326`, called at `:1035`, `:1088`, `:1382`). The handler re-checks the claimant on
   entry (`engine/TaskExecutionService.java:1085-1116`) and the start and end write their fields only under that hold
-  (`engine/TaskRunService.java:1287-1298`). A request with no `dispatcherRef` is accepted as the legacy protocol.
+  (`engine/TaskRunService.java:1291-1302`). A request with no `dispatcherRef` is accepted as the legacy protocol.
   `claim.seq` is not on the wire, so a dispatcher that lost and re-won a claim is not told apart from its earlier self.
 - `claim.leaseExpiresAt` (`common/model/RunClaim.java:21`) is the dispatcher's liveness signal. The claim sets it
   90 s ahead (`flow.dispatcher.lease-ms`, `engine/TaskRunService.java:79-80`, `:343`); each dispatcher sends one batched
@@ -207,9 +207,9 @@ one, and `attempts`, never `retry` (`common/model/TaskRun.java:67`, `:75-80`).
 | Situation | Retried? | Where |
 | --- | --- | --- |
 | A deadline, lease or gone-dispatcher reap of a requeueable task with fewer than 3 engine requeues | yes, the same task run is requeued with backoff on the engine's budget; the attempt is recorded `timedout` with the reap's reason | `WorkflowWatcher.java:701-722` |
-| The dispatcher reports it could not run the task to an end (`ExceededQuota`, `StartTimeout`, `RateLimited`, `ClusterUnavailable` when the Kubernetes API could not be reached, `DispatcherStopping` when the dispatcher stopped before starting it), requeueable type, fewer than 3 engine requeues | yes, on the engine's budget; once it is spent the task fails with that reason | `TaskRunService.java:1189-1208`, `common/model/StatusReason.java:60-66` |
-| The dispatcher reports any other `failed` end and the node's `retry.max` is not spent | yes, on the node's budget with the node's backoff, unless the reason is one a retry cannot change: `ImageNotAllowed`, `AdmissionDenied`, `ResultsTooLarge` or an engine-written cause (`StatusReason.NOT_RETRIABLE`, `common/model/StatusReason.java:68-81`) | `TaskRunService.java:1209-1227`, `tryRequeueFailure` `:784` |
-| Any other `failed` or `invalid` end: no setting, a spent budget, a cause a retry cannot change, or a failure the dispatcher marked final (`retryable: false` on the end, `TaskRunService.java:1181`) | no; the graph advances or the run fails | `TaskRunService.java:1178-1228` |
+| The dispatcher reports it could not run the task to an end (`ExceededQuota`, `StartTimeout`, `RateLimited`, `ClusterUnavailable` when the Kubernetes API could not be reached, `DispatcherStopping` when the dispatcher stopped before starting it), requeueable type, fewer than 3 engine requeues | yes, on the engine's budget; once it is spent the task fails with that reason | `TaskRunService.java:1193-1212`, `common/model/StatusReason.java:61-67` |
+| The dispatcher reports any other `failed` end and the node's `retry.max` is not spent | yes, on the node's budget with the node's backoff, unless the reason is one a retry cannot change: `ImageNotAllowed`, `AdmissionDenied`, `ResultsTooLarge` or an engine-written cause (`StatusReason.NOT_RETRIABLE`, `common/model/StatusReason.java:69-83`) | `TaskRunService.java:1213-1231`, `tryRequeueFailure` `:784` |
+| Any other `failed` or `invalid` end: no setting, a spent budget, a cause a retry cannot change, or a failure the dispatcher marked final (`retryable: false` on the end, `TaskRunService.java:1185`) | no; the graph advances or the run fails | `TaskRunService.java:1182-1232` |
 | A gate, wait or inline system task times out | no; terminal `timedout` | `EngineConstants.java:27-40` |
 | A workflow run times out with retries left | yes, as a new workflow run (`trigger=retry`, `initiatedByRef` = the first origin) | `WorkflowExecutionService.java:617-641`, `workflow/WorkflowRunService.java:1093-1098` |
 
@@ -246,7 +246,7 @@ the gate held back (`workflow/WorkflowRunService.java:955-970`). The stalled-run
 
 ## The graph advance
 
-The run's directed acyclic graph is materialised in full when the run is queued, every node a `TaskRunEntity` (`engine/WorkflowExecutionService.java:100`, `engine/DAGUtility.java:236-439`), and
+The run's directed acyclic graph is materialised in full when the run is queued, every node a `TaskRunEntity` (`engine/WorkflowExecutionService.java:100`, `engine/DAGUtility.java:236-440`), and
 advanced level-triggered from stored state. When a task completes, the completion winner reads the ended task's dependants, by the stored `dependencies.taskRef`, and the tasks they depend on, never
 the run's whole graph (`DAGUtility.retrieveDependants`, `engine/DAGUtility.java:182-218`), queues every dependant whose dependencies are all `completed`, and finishes the run when the end node's
 dependencies are all done, reading the whole graph once there for the path check (`engine/TaskExecutionService.java:656-681`, `:1691-1787`); a dependency with no task run never counts as satisfied
@@ -261,7 +261,7 @@ run ended without succeeding (`client-web/src/Utils/taskRunHelper.ts:95-101`). `
    `:548-552`).
 3. Every write MUST be a guarded compare-and-set or a field-scoped update; no handler saves a task run whole. A
    dispatcher's start and end merge their request fields one by one, held to the claimant and an unfinished phase
-   (`engine/TaskRunService.java:1287-1298`, `:1064-1068`, `:1152-1157`), and every wait is armed fenced on the `running` phase (`:919-935`).
+   (`engine/TaskRunService.java:1291-1302`, `:1064-1068`, `:1152-1157`), and every wait is armed fenced on the `running` phase (`:919-935`).
 4. Only the compare-and-set winner performs side effects: queueing dependants, finishing the run, starting a retry.
 
 Results are keyed by name on every path: a `setwfproperty` result, an event delivery and a run-workflow task's `workflowRunRef` upsert the element with that name, a positional `$set` or else

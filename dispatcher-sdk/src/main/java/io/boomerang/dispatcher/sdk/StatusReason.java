@@ -28,6 +28,9 @@ public final class StatusReason {
   /** The task declared an image the dispatcher does not allow. */
   public static final String IMAGE_NOT_ALLOWED = "ImageNotAllowed";
 
+  /** The task asks to run elevated and this dispatcher's elevated mode refuses it. */
+  public static final String PROFILE_NOT_ALLOWED = "ProfileNotAllowed";
+
   /** An admission controller refused the task's runtime object. */
   public static final String ADMISSION_DENIED = "AdmissionDenied";
 

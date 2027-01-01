@@ -216,6 +216,8 @@ export interface WorkflowTask {
   workspace?: boolean;
   foreach?: WorkflowTaskForeach;
   retry?: WorkflowTaskRetry;
+  /** Raises the task to elevated privileges; absent or false takes the template's default. It can only raise. */
+  elevated?: boolean;
 }
 
 /**
@@ -416,6 +418,7 @@ export type WorkflowNodeData = {
   foreach?: WorkflowTaskForeach;
   timeout?: number;
   retry?: WorkflowTaskRetry;
+  elevated?: boolean;
 };
 // xyflow's `Node<Data>`/`Edge<Data>` require `Data extends Record<string, unknown>`. The
 // intersection is applied here (at the xyflow boundary) rather than on `WorkflowNodeData`/
@@ -497,7 +500,11 @@ export interface TaskSpec {
   results?: Array<{ name: string; description: string }> | null;
   script?: number;
   workingDir?: string;
+  /** Absent means restricted. */
+  securityProfile?: SecurityProfile;
 }
+
+export type SecurityProfile = "restricted" | "elevated";
 
 export type FlowWorkspaceStatusType = ObjectValues<typeof FlowWorkspaceStatus>;
 
@@ -1166,6 +1173,8 @@ export interface TaskRun {
   attempt?: number;
   /** The superseded attempts, oldest first; the task run's own status is the current attempt. */
   attempts?: Array<TaskRunAttempt>;
+  /** Where the task ran, when the dispatcher reported it. */
+  isolation?: "sandbox" | "container";
 }
 
 /** What a retry re-runs: the whole graph, the tasks that did not succeed and after, or named tasks and after. */
@@ -1244,6 +1253,10 @@ export interface Spec {
   timeout: number;
   script: null;
   workingDir: null;
+  /** The effective profile the task ran under; absent means restricted. */
+  securityProfile?: SecurityProfile;
+  /** Who raised the task to elevated, when its node did rather than its template. */
+  elevatedBy?: string;
 }
 
 export interface RunResult {

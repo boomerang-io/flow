@@ -17,6 +17,7 @@ import type { DataDrivenInput, Task, WorkflowEdge, WorkflowNode, WorkflowNodePro
 import { RunStatus, WorkflowEngineModeType } from "Types";
 import { isFinallyNode, useIsValidConnection } from "../../shared/finally";
 import { splitForeachValues } from "../../shared/foreach";
+import { splitElevatedValues } from "../../shared/elevated";
 import { splitRetryValues } from "../../shared/retry";
 import { TaskVersionContext, isLatest, splitTaskVersionValues, versionTagText } from "../../shared/taskVersion";
 import { TaskForm as DefaultTaskForm } from "./TaskForm";
@@ -93,7 +94,9 @@ function TaskTemplateNodeEditor(props: TaskTemplateNodeEditorProps) {
       : {};
     const { foreach, rest: withoutForeach } = splitForeachValues(withoutVersion);
     // So is the retry setting; none saves as an absent `retry`.
-    const { retry, rest } = splitRetryValues(withoutForeach);
+    const { retry, rest: withoutRetry } = splitRetryValues(withoutForeach);
+    // And the elevated flag; off saves as an absent `elevated`.
+    const { elevated, rest } = splitElevatedValues(withoutRetry);
     const nameAndParamListRecord = inputRecordToNameAndParamListRecord(rest);
     const newNodes = nodes.map((node) => {
       if (node.id === props.id) {
@@ -106,6 +109,7 @@ function TaskTemplateNodeEditor(props: TaskTemplateNodeEditorProps) {
             results: results ?? node.data.results,
             foreach,
             retry,
+            elevated,
           },
         };
       } else {

@@ -26,6 +26,7 @@ import io.fabric8.kubernetes.api.model.ContainerStateWaiting;
 import io.fabric8.kubernetes.api.model.ContainerStatus;
 import io.fabric8.kubernetes.api.model.EnvVar;
 import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.PodSpec;
 import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.api.model.PodBuilder;
 import io.fabric8.kubernetes.api.model.PodStatus;
@@ -51,6 +52,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import io.fabric8.kubernetes.api.model.HostAlias;
@@ -73,6 +75,8 @@ public class KubeJobsExecutorTest {
   @Autowired private KubeServiceImpl kubeService;
 
   @Autowired private KubeJobsExecutor kubeJobsExecutor;
+
+  @Autowired private TaskSecurityResolver securityResolver;
 
   @Value("${flow.product}")
   private String flowProduct;
@@ -335,6 +339,67 @@ public class KubeJobsExecutorTest {
     kubeJobsExecutor.delete(task);
 
     assertTrue(client.configMaps().withLabels(taskLabels).list().getItems().isEmpty());
+  }
+
+  @Test
+  public void testANamedServiceAccountKeepsItsTokenForApiAccess() throws Exception {
+    TaskRun task = commandTask("taskrun-deployer", false);
+    Object before = ReflectionTestUtils.getField(kubeJobsExecutor, "kubeWorkerServiceAccount");
+    ReflectionTestUtils.setField(kubeJobsExecutor, "kubeWorkerServiceAccount", "deployer");
+    try {
+      kubeJobsExecutor.create(task, 30L);
+    } finally {
+      ReflectionTestUtils.setField(kubeJobsExecutor, "kubeWorkerServiceAccount", before);
+    }
+
+    PodSpec pod = soleJobFor(task.getId()).getSpec().getTemplate().getSpec();
+    assertEquals("deployer", pod.getServiceAccountName());
+    assertEquals(null, pod.getAutomountServiceAccountToken(), "the account's own setting decides");
+  }
+
+  @Test
+  public void testCreateConfinesARestrictedTaskWithHomeInTmpAndNoServiceAccountToken()
+      throws Exception {
+    TaskRun task = commandTask("taskrun-restricted", false);
+
+    kubeJobsExecutor.create(task, 30L);
+
+    PodSpec pod = soleJobFor(task.getId()).getSpec().getTemplate().getSpec();
+    assertEquals(2000L, pod.getSecurityContext().getRunAsUser());
+    assertTrue(pod.getSecurityContext().getRunAsNonRoot());
+    assertEquals(false, pod.getAutomountServiceAccountToken());
+    Container container = pod.getContainers().get(0);
+    assertEquals(false, container.getSecurityContext().getAllowPrivilegeEscalation());
+    assertEquals(List.of("ALL"), container.getSecurityContext().getCapabilities().getDrop());
+    // HOME moves to /tmp; the image keeps its own /tmp.
+    assertTrue(container.getVolumeMounts().stream().noneMatch(m -> "/tmp".equals(m.getMountPath())));
+    assertTrue(
+        container.getEnv().stream()
+            .anyMatch(e -> "HOME".equals(e.getName()) && "/tmp".equals(e.getValue())));
+  }
+
+  @Test
+  public void testCreateRunsAnElevatedContainerTaskUnconfinedAsTheImagesOwnUser() throws Exception {
+    TaskRun task = commandTask("taskrun-elevated", false);
+    task.getSpec().setSecurityProfile("elevated");
+    Object before = ReflectionTestUtils.getField(securityResolver, "mode");
+    ReflectionTestUtils.setField(securityResolver, "mode", "container");
+    try {
+      kubeJobsExecutor.create(task, 30L);
+    } finally {
+      ReflectionTestUtils.setField(securityResolver, "mode", before);
+    }
+
+    PodSpec pod = soleJobFor(task.getId()).getSpec().getTemplate().getSpec();
+    assertNull(pod.getSecurityContext().getRunAsUser());
+    assertEquals(2000L, pod.getSecurityContext().getFsGroup());
+    assertEquals(false, pod.getAutomountServiceAccountToken());
+    Container container = pod.getContainers().get(0);
+    assertEquals(true, container.getSecurityContext().getAllowPrivilegeEscalation());
+    assertEquals("Unconfined", container.getSecurityContext().getSeccompProfile().getType());
+    assertNull(container.getSecurityContext().getPrivileged());
+    assertTrue(
+        container.getVolumeMounts().stream().noneMatch(m -> "/tmp".equals(m.getMountPath())));
   }
 
   @Test

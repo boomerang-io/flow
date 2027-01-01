@@ -17,10 +17,11 @@ const results = [
 function renderTabs(
   props: Partial<React.ComponentProps<typeof TaskFormTabs>> = {},
   version: TaskVersionContextValue | null = null,
+  initialValues: Record<string, any> = { taskName: "ask", prompt: "" },
 ) {
   return render(
     <TaskVersionContext.Provider value={version}>
-      <Formik initialValues={{ taskName: "ask", prompt: "" }} onSubmit={() => {}}>
+      <Formik initialValues={initialValues} onSubmit={() => {}}>
         {(formikProps) => (
           <TaskFormTabs
             formikProps={formikProps}
@@ -198,5 +199,30 @@ describe("Task form Version section", () => {
     fireEvent.change(screen.getByLabelText("Prompt"), { target: { value: "Summarise" } });
     configure();
     expect(screen.getByText("v5 has fields this node doesn't set: Token.")).toBeInTheDocument();
+  });
+});
+
+describe("Elevated privileges toggle", () => {
+  const openConfigure = () => fireEvent.click(screen.getByRole("tab", { name: "Configure" }));
+
+  it("is off by default and raises the node when switched on", () => {
+    renderTabs({ taskType: "template" }, null, { taskName: "ask", prompt: "", elevated: false });
+    openConfigure();
+
+    const toggle = screen.getByRole("switch", { name: "Elevated privileges" });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+  });
+
+  it("is on and locked when the task's template is elevated", () => {
+    renderTabs({ taskType: "template", taskElevated: true }, null, { taskName: "ask", prompt: "", elevated: false });
+    openConfigure();
+
+    const toggle = screen.getByRole("switch", { name: "Elevated privileges" });
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
+    expect(screen.getByText(/always runs elevated/)).toBeInTheDocument();
   });
 });

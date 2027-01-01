@@ -393,8 +393,9 @@ final class TaskRunner {
   /** Tell the engine the task is starting; return whether to go ahead and run it. */
   boolean start(TaskRun task) {
     try {
-      TaskRun answer =
-          client.startTask(task.getId(), new TaskRunStartRequest(dispatcherId.get()));
+      TaskRunStartRequest request = new TaskRunStartRequest(dispatcherId.get());
+      request.setIsolation(handler.isolation(task));
+      TaskRun answer = client.startTask(task.getId(), request);
       if (answer != null && RunPhase.completed.equals(answer.getPhase())) {
         LOGGER.info("TaskRun (" + task.getId() + ") is no longer to be run. Not running it.");
         return false;
