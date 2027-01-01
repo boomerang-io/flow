@@ -491,6 +491,12 @@ components:
           type: "boolean"
         dispatcherRef:
           type: "string"
+        isolation:
+          type: "string"
+          description: "Where the task's pod runs: sandbox (a runtime class, such as a VM) or container (the node's shared kernel). Optional; recorded on the task run."
+          enum:
+          - "sandbox"
+          - "container"
     DispatchTaskRun:
       type: "object"
       properties:
@@ -670,6 +676,12 @@ components:
           - "Never"
           - "OnSuccess"
           - "Always"
+        securityProfile:
+          type: "string"
+          description: "The privilege the task's pod runs with. restricted: a non-root user, no privilege escalation, no capabilities, the runtime's default seccomp profile. elevated: the image's own user, escalation allowed. Absent means restricted."
+          enum:
+          - "restricted"
+          - "elevated"
     TaskRunEndRequest:
       type: "object"
       properties:

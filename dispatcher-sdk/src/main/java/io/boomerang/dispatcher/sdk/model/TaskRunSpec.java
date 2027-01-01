@@ -22,6 +22,7 @@ public class TaskRunSpec {
   private Boolean debug = false;
   private Integer timeout;
   private TaskDeletion deletion;
+  private String securityProfile;
 
   public List<String> getArguments() {
     return arguments;
@@ -96,9 +97,26 @@ public class TaskRunSpec {
     this.deletion = deletion;
   }
 
+  /**
+   * The privilege the task's pod runs with: {@code restricted} or {@code elevated}. Null means
+   * restricted; an engine older than the field sends none.
+   */
+  public String getSecurityProfile() {
+    return securityProfile;
+  }
+
+  public void setSecurityProfile(String securityProfile) {
+    this.securityProfile = securityProfile;
+  }
+
+  /** Whether the task asks to run elevated; anything but {@code elevated} is restricted. */
+  public boolean elevated() {
+    return "elevated".equals(securityProfile);
+  }
+
   @Override
   public String toString() {
     // The command is left out: it is filled in at claim and may carry a secret's value.
-    return "TaskRunSpec[image=" + image + ", deletion=" + deletion + "]";
+    return "TaskRunSpec[image=" + image + ", deletion=" + deletion + ", securityProfile=" + securityProfile + "]";
   }
 }

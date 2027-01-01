@@ -20,6 +20,7 @@ public class TaskRunStartRequest {
   private Long timeout;
   private Boolean preApproved;
   private String dispatcherRef;
+  private String isolation;
 
   public TaskRunStartRequest() {}
 
@@ -74,5 +75,17 @@ public class TaskRunStartRequest {
 
   public void setDispatcherRef(String dispatcherRef) {
     this.dispatcherRef = dispatcherRef;
+  }
+
+  /**
+   * Where the task's pod runs: {@code sandbox} (a runtime class, such as a VM) or {@code
+   * container} (the node's shared kernel). Null sends nothing.
+   */
+  public String getIsolation() {
+    return isolation;
+  }
+
+  public void setIsolation(String isolation) {
+    this.isolation = isolation;
   }
 }
