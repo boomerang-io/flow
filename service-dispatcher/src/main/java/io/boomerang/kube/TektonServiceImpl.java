@@ -14,6 +14,8 @@ import io.boomerang.executor.ResultsBudget;
 import io.boomerang.executor.TaskExecutor;
 import io.boomerang.executor.TaskImageResolver;
 import io.boomerang.executor.TaskResourceResolver;
+import io.boomerang.executor.TaskSecurityResolver;
+import io.boomerang.executor.TaskSecurityResolver.TaskSecurity;
 import io.fabric8.knative.pkg.apis.Condition;
 import io.fabric8.kubernetes.api.model.DeletionPropagation;
 import io.fabric8.kubernetes.api.model.Duration;
@@ -73,6 +75,8 @@ public class TektonServiceImpl implements TaskExecutor {
 
   @Autowired protected TaskResourceResolver resourceResolver;
 
+  @Autowired protected TaskSecurityResolver securityResolver;
+
   @Value("${kube.timeout.watchGraceMinutes}")
   protected long watchGraceMinutes;
 
@@ -123,7 +127,8 @@ public class TektonServiceImpl implements TaskExecutor {
             task.getSpec().getWorkingDir(),
             task.getWorkspace(),
             timeoutMinutes,
-            task.getSpec().getDebug());
+            task.getSpec().getDebug(),
+            task);
     taskRunNames.put(task.getId(), taskRun.getMetadata().getName());
   }
 
@@ -179,9 +184,6 @@ public class TektonServiceImpl implements TaskExecutor {
   @Value("${dispatcher.tasks.tolerations}")
   private String kubeWorkerTolerations;
 
-  @Value("${dispatcher.tasks.runtimeClassName}")
-  private String kubeWorkerRuntimeClassName;
-
   TektonClient client = null;
 
   public TektonServiceImpl(TektonClient client) {
@@ -208,7 +210,8 @@ public class TektonServiceImpl implements TaskExecutor {
       String workingDir,
       WorkflowWorkspace workspace,
       Long timeout,
-      Boolean debug)
+      Boolean debug,
+      io.boomerang.dispatcher.sdk.model.TaskRun task)
       throws InterruptedException, ParseException {
 
     LOGGER.info("Initializing Task...");
@@ -231,15 +234,6 @@ public class TektonServiceImpl implements TaskExecutor {
           taskActivityId);
       return running;
     }
-
-    /*
-     * Define environment variables made up of
-     * TODO: securityContext.setProcMount("Unmasked");
-     *  - Only works with Kube 1.12 and above
-     * TODO: determine if we need to do no network as an option
-     */
-    //    SecurityContext securityContext = new SecurityContext();
-    //    securityContext.setPrivileged(true);
 
     /*
      * The run's one workspace, when the task mounts it: a Tekton workspace declaration at the
@@ -275,6 +269,7 @@ public class TektonServiceImpl implements TaskExecutor {
      */
     List<VolumeMount> volumeMounts = new ArrayList<>();
     List<Volume> volumes = new ArrayList<>();
+    TaskSecurity security = securityResolver.resolve(task);
 
     VolumeMount dataVolumeMount = new VolumeMount();
     dataVolumeMount.setName(helperKubeService.getPrefixVol() + "-data");
@@ -297,6 +292,7 @@ public class TektonServiceImpl implements TaskExecutor {
     }
     dataVolume.setEmptyDir(dataEmptyDirVolumeSource);
     volumes.add(dataVolume);
+    security.addTmp(volumes, volumeMounts);
 
     /*
      * Configure Node Selector and Tolerations if defined
@@ -351,7 +347,7 @@ public class TektonServiceImpl implements TaskExecutor {
         helperKubeService.createTaskEnvVars(
             debug,
             params,
-            envVars,
+            security.environment(envVars),
             helperKubeService.createEnvVar("RESULTS_PATH", "/tekton/results"),
             // Tekton's own results limit (4096 bytes in its default termination-message mode, or
             // the cluster's max-result-size under sidecar-logs) less the array Tekton wraps the
@@ -394,11 +390,11 @@ public class TektonServiceImpl implements TaskExecutor {
     taskStep.setImagePullPolicy(kubeImagePullPolicy);
     taskStep.setArgs(arguments);
     taskStep.setEnv(tknEnvVars);
+    taskStep.setSecurityContext(security.container());
     taskStep.setVolumeMounts(volumeMounts);
     taskStep.setWorkingDir(workingDir);
     // Null when nothing is configured, so the step carries no computeResources block at all.
     taskStep.setComputeResources(resourceResolver.requirements());
-    //    taskStep.setSecurityContext(securityContext);
     taskSteps.add(taskStep);
 
     /*
@@ -450,12 +446,11 @@ public class TektonServiceImpl implements TaskExecutor {
             .withNewSpec()
             //      .withPodTemplate(taskPodTemplate)
             .withNewPodTemplate()
-            // Same deployment-wide isolation setting the Kubernetes Jobs executor honours
-            // (dispatcher.tasks.runtimeClassName); null leaves the field off the pod template.
-            .withRuntimeClassName(
-                kubeWorkerRuntimeClassName != null && !kubeWorkerRuntimeClassName.isBlank()
-                    ? kubeWorkerRuntimeClassName
-                    : null)
+            // The same security profile and RuntimeClass the Kubernetes Jobs executor applies;
+            // a null RuntimeClass leaves the field off the pod template.
+            .withRuntimeClassName(security.runtimeClassName())
+            .withSecurityContext(security.pod())
+            .withAutomountServiceAccountToken(false)
             .addToNodeSelector(nodeSelectors)
             .addAllToTolerations(tolerations)
             .addAllToImagePullSecrets(imagePullSecrets)
@@ -464,7 +459,10 @@ public class TektonServiceImpl implements TaskExecutor {
             .withParams(taskParams)
             .withWorkspaces(taskWorkspaces)
             .withTimeout(taskTimeout)
-            //      .withServiceAccountName(workerProperties.getServiceaccount())
+            .withServiceAccountName(
+                kubeWorkerServiceAccount != null && !kubeWorkerServiceAccount.isBlank()
+                    ? kubeWorkerServiceAccount
+                    : null)
             .withNewTaskSpec()
             .withWorkspaces(taskSpecWorkspaces)
             .withParams(taskSpecParams)

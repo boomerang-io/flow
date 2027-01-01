@@ -31,6 +31,7 @@ class FakeEngine extends DispatcherClient {
 
   final List<String> registrations = new CopyOnWriteArrayList<>();
   final List<String> starts = new CopyOnWriteArrayList<>();
+  final List<TaskRunStartRequest> startRequests = new CopyOnWriteArrayList<>();
   final Map<String, List<TaskRunEndRequest>> ends = new ConcurrentHashMap<>();
   final List<List<String>> heartbeats = new CopyOnWriteArrayList<>();
   final List<String> workflowStarts = new CopyOnWriteArrayList<>();
@@ -120,6 +121,7 @@ class FakeEngine extends DispatcherClient {
   @Override
   public synchronized TaskRun startTask(String taskRunId, TaskRunStartRequest request) {
     starts.add(taskRunId + ":" + request.getDispatcherRef());
+    startRequests.add(request);
     Supplier<TaskRun> answer = startAnswers.poll();
     return (answer != null) ? answer.get() : null;
   }

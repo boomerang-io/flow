@@ -14,12 +14,14 @@ import io.boomerang.dispatcher.sdk.TaskResult;
 import io.boomerang.dispatcher.sdk.model.RunResult;
 import io.boomerang.dispatcher.sdk.model.TaskDeletion;
 import io.boomerang.dispatcher.sdk.model.TaskRun;
+import io.boomerang.dispatcher.sdk.model.TaskRunSpec;
 import io.boomerang.dispatcher.sdk.model.TaskType;
 import io.boomerang.error.BoomerangError;
 import io.boomerang.error.BoomerangException;
 import io.boomerang.error.TaskExecutionException;
 import io.boomerang.executor.TaskExecutor;
 import io.boomerang.executor.TaskImageResolver;
+import io.boomerang.executor.TaskSecurityResolver;
 import io.boomerang.kube.KubeLogService;
 import io.boomerang.kube.exception.KubeRuntimeException;
 import java.util.List;
@@ -38,7 +40,7 @@ class TaskServiceHandlerTest {
 
   private final TaskExecutor executor = mock(TaskExecutor.class);
   private final TaskImageResolver imageResolver = mock(TaskImageResolver.class);
-  private final TaskService taskService = new TaskService(executor, imageResolver);
+  private final TaskService taskService = new TaskService(executor, imageResolver, new TaskSecurityResolver());
 
   @BeforeEach
   void setUp() {
@@ -134,7 +136,7 @@ class TaskServiceHandlerTest {
     @SuppressWarnings("unchecked")
     ObjectProvider<KubeLogService> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable()).thenReturn(podLogs);
-    TaskService storing = new TaskService(executor, imageResolver, provider);
+    TaskService storing = new TaskService(executor, imageResolver, new TaskSecurityResolver(), provider);
     ReflectionTestUtils.setField(storing, "taskDeletion", TaskDeletion.Never);
     ReflectionTestUtils.setField(storing, "taskTimeout", 60L);
     ReflectionTestUtils.setField(storing, "uploadLogs", true);
@@ -165,7 +167,7 @@ class TaskServiceHandlerTest {
     when(provider.getIfAvailable()).thenReturn(podLogs);
     when(podLogs.getPodLog(any(), any(), any(), any(), any()))
         .thenThrow(new KubeRuntimeException("No logs found for Task"));
-    TaskService storing = new TaskService(executor, imageResolver, provider);
+    TaskService storing = new TaskService(executor, imageResolver, new TaskSecurityResolver(), provider);
     ReflectionTestUtils.setField(storing, "taskDeletion", TaskDeletion.Never);
     ReflectionTestUtils.setField(storing, "taskTimeout", 60L);
     ReflectionTestUtils.setField(storing, "uploadLogs", true);
@@ -175,5 +177,18 @@ class TaskServiceHandlerTest {
     TaskResult result = storing.run(task, new TaskContext(task, "d-1", null));
 
     assertThat(result.getResults()).hasSize(1);
+  }
+
+  @Test
+  void theTaskReportsContainerIsolationUnlessItsPodGetsARuntimeClass() {
+    TaskSecurityResolver security = new TaskSecurityResolver();
+    TaskService reporting = new TaskService(executor, imageResolver, security);
+    TaskRun task = new TaskRun();
+    task.setSpec(new TaskRunSpec());
+
+    assertThat(reporting.isolation(task)).isEqualTo("container");
+
+    ReflectionTestUtils.setField(security, "runtimeClassName", "gvisor");
+    assertThat(reporting.isolation(task)).isEqualTo("sandbox");
   }
 }

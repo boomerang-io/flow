@@ -147,6 +147,8 @@ services:
     environment:
       JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=128m -Xss512k"
       DISPATCHER_EXECUTOR: kube-jobs
+      # The local cluster has no sandbox RuntimeClass, so an elevated task runs in a plain container.
+      DISPATCHER_TASKS_ELEVATED_MODE: container
       FLOW_DISPATCHER_NAME: orbstack-kube-jobs
       FLOW_ENGINE_URL: ${FLOW_ENGINE_URL:-http://host.docker.internal:7700}
       FLOW_ENGINE_DISPATCHER_TOKEN: ""

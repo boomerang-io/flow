@@ -17,6 +17,7 @@ import io.boomerang.dispatcher.sdk.model.TaskType;
 import io.boomerang.error.TaskExecutionException;
 import io.boomerang.executor.TaskExecutor;
 import io.boomerang.executor.TaskImageResolver;
+import io.boomerang.executor.TaskSecurityResolver;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
@@ -33,7 +34,7 @@ class TaskServiceCreateFailureTest {
 
   private final TaskExecutor executor = mock(TaskExecutor.class);
   private final TaskImageResolver imageResolver = mock(TaskImageResolver.class);
-  private final TaskService taskService = new TaskService(executor, imageResolver);
+  private final TaskService taskService = new TaskService(executor, imageResolver, new TaskSecurityResolver());
 
   @BeforeEach
   void setUp() {
@@ -60,6 +61,20 @@ class TaskServiceCreateFailureTest {
     doThrow(failure).when(executor).watch(any(), any());
     return assertThrows(TaskExecutionException.class, () -> taskService.execute(task()))
         .getStatusReason();
+  }
+
+  @Test
+  void anElevatedTaskIsRefusedAsProfileNotAllowedBeforeAnythingIsCreated() throws Exception {
+    TaskRun task = task();
+    task.setName("build-image");
+    task.getSpec().setSecurityProfile("elevated");
+
+    TaskExecutionException refusal =
+        assertThrows(TaskExecutionException.class, () -> taskService.execute(task));
+
+    assertEquals("ProfileNotAllowed", refusal.getStatusReason());
+    assertTrue(refusal.getMessage().startsWith("PROFILE_NOT_ALLOWED - task build-image"));
+    verify(executor, never()).create(any(), any());
   }
 
   @Test

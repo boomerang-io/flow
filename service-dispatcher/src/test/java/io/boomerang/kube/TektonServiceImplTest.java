@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.boomerang.config.LogCapture;
 import io.boomerang.error.TaskExecutionException;
+import io.boomerang.executor.TaskSecurityResolver;
 import io.fabric8.kubernetes.api.model.ContainerState;
 import io.fabric8.kubernetes.api.model.ContainerStateTerminated;
 import io.fabric8.kubernetes.api.model.ContainerStatus;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -65,6 +67,8 @@ public class TektonServiceImplTest {
   @Autowired private TektonServiceImpl tektonService;
 
   @Autowired private KubeServiceImpl kubeService;
+
+  @Autowired private TaskSecurityResolver securityResolver;
 
   // The agent registers with the engine at startup; no engine runs in tests.
   @MockitoBean private Dispatcher dispatcher;
@@ -103,6 +107,85 @@ public class TektonServiceImplTest {
     assertEquals(
         "kata-qemu", taskRuns.get(0).getSpec().getPodTemplate().getRuntimeClassName());
     assertTrue(taskRuns.get(0).getSpec().getWorkspaces().isEmpty(), "no workspace declared");
+  }
+
+  @Test
+  public void testCreateTaskRunConfinesARestrictedTaskAndGivesItATmpAndNoServiceAccountToken()
+      throws Exception {
+    TaskRun task = new TaskRun();
+    task.setId("taskrun-tekton-restricted");
+    task.setName("Test Task");
+    task.setWorkflowRef("wf-1");
+    task.setWorkflowRunRef("wfr-1");
+    task.setLabels(new HashMap<>());
+    task.setParams(List.of());
+    task.setResults(List.of());
+    TaskRunSpec spec = new TaskRunSpec();
+    spec.setImage("alpine:3.19");
+    spec.setCommand(List.of("echo", "hello"));
+    spec.setDebug(false);
+    task.setSpec(spec);
+
+    tektonService.create(task, 30L);
+
+    io.fabric8.tekton.v1.TaskRun created =
+        tektonClient.v1().taskRuns().inAnyNamespace().list().getItems().stream()
+            .filter(t -> "taskrun-tekton-restricted".equals(t.getMetadata().getLabels().get("boomerang.io/taskrun-ref")))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(2000L, created.getSpec().getPodTemplate().getSecurityContext().getRunAsUser());
+    assertEquals(false, created.getSpec().getPodTemplate().getAutomountServiceAccountToken());
+    Step step = created.getSpec().getTaskSpec().getSteps().get(0);
+    assertEquals(false, step.getSecurityContext().getAllowPrivilegeEscalation());
+    assertEquals(List.of("ALL"), step.getSecurityContext().getCapabilities().getDrop());
+    assertTrue(step.getVolumeMounts().stream().anyMatch(m -> "/tmp".equals(m.getMountPath())));
+    assertTrue(
+        created.getSpec().getTaskSpec().getVolumes().stream()
+            .anyMatch(v -> v.getEmptyDir() != null && "task-tmp".equals(v.getName())));
+    assertTrue(
+        step.getEnv().stream()
+            .anyMatch(e -> "HOME".equals(e.getName()) && "/tmp".equals(e.getValue())));
+    // The deployment-wide RuntimeClass still applies to a restricted task.
+    assertEquals("kata-qemu", created.getSpec().getPodTemplate().getRuntimeClassName());
+  }
+
+  @Test
+  public void testCreateTaskRunPutsAnElevatedSandboxTaskUnderTheElevatedClass() throws Exception {
+    TaskRun task = new TaskRun();
+    task.setId("taskrun-tekton-elevated");
+    task.setName("Test Task");
+    task.setWorkflowRef("wf-1");
+    task.setWorkflowRunRef("wfr-1");
+    task.setLabels(new HashMap<>());
+    task.setParams(List.of());
+    task.setResults(List.of());
+    TaskRunSpec spec = new TaskRunSpec();
+    spec.setImage("alpine:3.19");
+    spec.setCommand(List.of("echo", "hello"));
+    spec.setDebug(false);
+    spec.setSecurityProfile("elevated");
+    task.setSpec(spec);
+    Object mode = ReflectionTestUtils.getField(securityResolver, "mode");
+    Object elevatedClass = ReflectionTestUtils.getField(securityResolver, "elevatedRuntimeClassName");
+    ReflectionTestUtils.setField(securityResolver, "mode", "sandbox");
+    ReflectionTestUtils.setField(securityResolver, "elevatedRuntimeClassName", "kata-clh");
+    try {
+      tektonService.create(task, 30L);
+    } finally {
+      ReflectionTestUtils.setField(securityResolver, "mode", mode);
+      ReflectionTestUtils.setField(securityResolver, "elevatedRuntimeClassName", elevatedClass);
+    }
+
+    io.fabric8.tekton.v1.TaskRun created =
+        tektonClient.v1().taskRuns().inAnyNamespace().list().getItems().stream()
+            .filter(t -> "taskrun-tekton-elevated".equals(t.getMetadata().getLabels().get("boomerang.io/taskrun-ref")))
+            .findFirst()
+            .orElseThrow();
+    assertEquals("kata-clh", created.getSpec().getPodTemplate().getRuntimeClassName());
+    assertNull(created.getSpec().getPodTemplate().getSecurityContext().getRunAsUser());
+    Step step = created.getSpec().getTaskSpec().getSteps().get(0);
+    assertEquals(true, step.getSecurityContext().getAllowPrivilegeEscalation());
+    assertTrue(step.getVolumeMounts().stream().noneMatch(m -> "/tmp".equals(m.getMountPath())));
   }
 
   @Test

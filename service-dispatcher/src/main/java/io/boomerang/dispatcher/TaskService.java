@@ -13,6 +13,7 @@ import io.boomerang.error.BoomerangException;
 import io.boomerang.error.TaskExecutionException;
 import io.boomerang.executor.TaskExecutor;
 import io.boomerang.executor.TaskImageResolver;
+import io.boomerang.executor.TaskSecurityResolver;
 import io.boomerang.kube.KubeLogService;
 import io.boomerang.kube.exception.KubeRuntimeException;
 import io.fabric8.kubernetes.client.KubernetesClientException;
@@ -59,21 +60,28 @@ public class TaskService implements TaskHandler {
 
   private final TaskImageResolver imageResolver;
 
+  private final TaskSecurityResolver securityResolver;
+
   private final ObjectProvider<KubeLogService> logs;
 
   // Proxy to self so the delete goes through the @Async proxy and hops threads; a plain self-call
   // is not intercepted and would run the delete, grace included, on the dispatch thread.
   @Autowired @Lazy private TaskService self;
 
-  public TaskService(TaskExecutor executor, TaskImageResolver imageResolver) {
-    this(executor, imageResolver, null);
+  public TaskService(
+      TaskExecutor executor, TaskImageResolver imageResolver, TaskSecurityResolver securityResolver) {
+    this(executor, imageResolver, securityResolver, null);
   }
 
   @Autowired
   public TaskService(
-      TaskExecutor executor, TaskImageResolver imageResolver, ObjectProvider<KubeLogService> logs) {
+      TaskExecutor executor,
+      TaskImageResolver imageResolver,
+      TaskSecurityResolver securityResolver,
+      ObjectProvider<KubeLogService> logs) {
     this.executor = executor;
     this.imageResolver = imageResolver;
+    this.securityResolver = securityResolver;
     this.logs = logs;
     LOGGER.info("Task executor: " + executor.getClass().getSimpleName());
   }
@@ -96,6 +104,12 @@ public class TaskService implements TaskHandler {
     } catch (BoomerangException e) {
       throw new TaskFailure(StatusReason.DISPATCH_ERROR, e.getMessage(), e);
     }
+  }
+
+  /** The isolation the task's pod runs under, reported to the engine when the task starts. */
+  @Override
+  public String isolation(TaskRun task) {
+    return securityResolver.resolve(task).isolation();
   }
 
   /** Cancel the task's runtime object; throws when there is none to cancel. */
@@ -131,6 +145,16 @@ public class TaskService implements TaskHandler {
       throw new TaskExecutionException(
           StatusReason.IMAGE_NOT_ALLOWED,
           "IMAGE_NOT_ALLOWED - image '" + image + "' is not under flow.dispatcher.ai.image-prefixes");
+    }
+    // An elevated task is refused here, before anything is created, when the dispatcher runs no
+    // elevated tasks, so the refusal is visible on the task.
+    if (securityResolver.refused(task)) {
+      throw new TaskExecutionException(
+          StatusReason.PROFILE_NOT_ALLOWED,
+          "PROFILE_NOT_ALLOWED - task "
+              + task.getName()
+              + " asks to run elevated and dispatcher.tasks.elevated.mode is deny; set it to sandbox"
+              + " (with dispatcher.tasks.elevated.runtimeClassName) or container");
     }
     Long timeout = getTaskTimeout(task.getTimeout());
     boolean succeeded = false;

@@ -10,6 +10,7 @@ import io.boomerang.dispatcher.sdk.model.TaskDeletion;
 import io.boomerang.dispatcher.sdk.model.TaskRun;
 import io.boomerang.executor.TaskExecutor;
 import io.boomerang.executor.TaskImageResolver;
+import io.boomerang.executor.TaskSecurityResolver;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -79,7 +80,7 @@ class TaskDeleteAsyncTest {
                     "flow.dispatcher.artifact.image",
                     "boomerangio/task-flow:latest")));
     context.registerBean("taskRuntimeExecutor", TaskExecutor.class, () -> executor);
-    context.register(AsyncTestConfig.class, TaskImageResolver.class, TaskService.class);
+    context.register(AsyncTestConfig.class, TaskImageResolver.class, TaskSecurityResolver.class, TaskService.class);
     context.refresh();
     return context;
   }
